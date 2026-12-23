@@ -4,12 +4,14 @@ A personal chess coach in the browser. Play or import a game, get a review
 that explains *why* a move was a mistake, and practise exercises built from
 your own weaknesses.
 
-**Status:** early development. Only the project skeleton exists so far.
+**Live:** https://chess-coach-alpha-three.vercel.app
+
+**Status:** early development. A playable board is at `/board`; game review comes next.
 
 ## Roadmap (phase 1)
 
 - [x] M1 — Project skeleton, deployable
-- [ ] M2 — Legal-move chessboard, move list, step back and forward
+- [x] M2 — Legal-move chessboard, move list, step back and forward
 - [ ] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
 - [ ] M4 — Stockfish evaluation, evaluation graph, move classification
 - [ ] M5 — Key moments with written explanations
@@ -27,7 +29,8 @@ Requires Node.js 20 or newer.
 
 ```bash
 npm install
-npm run dev
+npm run dev    # start the site
+npm test       # run the unit tests
 ```
 
 Then open http://localhost:3000.

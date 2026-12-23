@@ -22,6 +22,36 @@ export const strings = {
     title: "Review your games",
     placeholder: "Game import is coming soon.",
   },
+  board: {
+    title: "Board",
+    noMoves: "No moves yet. Drag a piece to start.",
+    keyboardHint: "Tip: use the ← and → keys to step through the game.",
+    status: {
+      toMove: { white: "White to move", black: "Black to move" },
+      checkmate: {
+        white: "Checkmate. White wins.",
+        black: "Checkmate. Black wins.",
+      },
+      draw: {
+        stalemate: "Draw by stalemate.",
+        "insufficient-material": "Draw: not enough pieces to checkmate.",
+        "fifty-move-rule": "Draw by the fifty-move rule.",
+        "threefold-repetition": "Draw by threefold repetition.",
+      },
+    },
+    controls: {
+      first: "Go to start",
+      previous: "Previous move",
+      next: "Next move",
+      last: "Go to end",
+      flip: "Flip board",
+      newGame: "New game",
+    },
+    promotion: {
+      title: "Promote to",
+      pieces: { q: "Queen", r: "Rook", b: "Bishop", n: "Knight" },
+    },
+  },
   backHome: "Back to start",
   footer: "Open source under GPL-3.0",
 } as const;
