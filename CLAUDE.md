@@ -1,0 +1,73 @@
+# Web học và chơi cờ vua — "Huấn luyện viên cờ cá nhân"
+
+## Bối cảnh
+- Web app học và chơi cờ vua, định vị là huấn luyện viên cờ cá nhân.
+- Khác biệt so với chess.com: review ván có giải thích VÌ SAO, và biến lỗi của
+  người chơi thành bài tập riêng cho họ.
+- Vòng lặp cốt lõi: chơi -> review có giải thích -> ghi điểm yếu -> bài tập đúng
+  điểm yếu -> chơi lại.
+- Chủ dự án làm một mình, mới học làm web, có nền Python và SQL.
+
+## Quyết định đã chốt (không đề xuất lại)
+- Người dùng: cả người mới học lẫn người đã chơi. Màn hình đầu hỏi
+  "Bạn đã biết chơi chưa?" rồi rẽ hai lối.
+- Mã nguồn mở, giấy phép GPL-3.0, repo công khai trên GitHub.
+- Stack: Next.js (App Router) + TypeScript, chessground, chess.js,
+  Stockfish bản WebAssembly chạy trong Web Worker, Neon (Postgres thuần,
+  thay cho Supabase từ 23/12/2026 vì gói miễn phí rộng hơn), Vercel.
+- Mọi truy vấn DB đi qua máy chủ (route handler / server action); quyền truy
+  cập kiểm tra trong code máy chủ, không gọi DB thẳng từ trình duyệt.
+- Giải thích nước đi: LLM chỉ DIỄN ĐẠT kết quả của engine, không tự tính cờ.
+  Gọi LLM qua route phía máy chủ, khóa API nằm trong biến môi trường.
+- Tên dự án và repo: chess-coach.
+- Ngôn ngữ sản phẩm giai đoạn 1: chỉ tiếng Anh (giao diện, lời giải thích,
+  nội dung bài học). Chữ giao diện gom vào một chỗ để sau thêm ngôn ngữ khác.
+  Trao đổi với chủ dự án vẫn bằng tiếng Việt.
+- Giao diện giai đoạn 1 ưu tiên máy tính; điện thoại để sau.
+- Đăng nhập bằng Neon Auth (Google hoặc email). Khách chưa đăng nhập vẫn chơi
+  và review được, dữ liệu lưu tạm trong trình duyệt, đăng nhập thì đẩy lên DB.
+  Điểm yếu và bài tập cá nhân chỉ có khi đã đăng nhập.
+- DB: 1 project Neon, nhánh main (chạy thật) và nhánh dev (thử). Không Docker.
+- LLM: Claude Haiku 5.5 (model id claude-haiku-5-5).
+- Sách nền: bộ Learning Chess Step 1-6 làm khung cho exercise-specs.md.
+- Thư mục sách tên thật là "Sách/"; .gitignore ghi cả "Sách/" và "sach/".
+- Thiết kế dữ liệu có sẵn vai trò "coach" và trường "assigned_by" cho bài tập,
+  dù giai đoạn này chưa dùng.
+
+## Phạm vi giai đoạn 1 (làm lần lượt, mỗi mốc phải chạy được)
+- M1. Khung dự án, deploy được lên Vercel, có LICENSE và README.
+- M2. Bàn cờ đi quân đúng luật, danh sách nước đi, tua tới lui.
+- M3. Nhập ván: dán PGN, hoặc lấy ván gần đây theo tên tài khoản
+  chess.com / Lichess qua API công khai.
+- M4. Stockfish chấm từng nước, biểu đồ thế trận, phân loại nước đi theo mức
+  tụt xác suất thắng.
+- M5. Chọn 3-6 nước then chốt mỗi ván, sinh lời giải thích, lưu cache.
+- M6. Chơi với máy mức dễ, xong ván thì review ngay.
+- M7. Lộ trình nhập môn ngắn cho người mới (nội dung trong content/).
+- Chưa làm: thanh toán, đấu online, app mobile.
+
+## Nguồn dữ liệu mở (kiểm tra tài liệu chính thức trước khi dùng)
+- Kho bài tập Lichess (database.lichess.org): thế cờ, lời giải, độ khó, chủ đề.
+- API xuất ván của Lichess và API công khai của chess.com.
+- Bảng tra tàn cuộc Syzygy qua API của Lichess.
+- Chess Fundamentals (Capablanca), bản Project Gutenberg số 33870.
+
+## Quy tắc nội dung
+- Thư mục sách (đã mua) không bao giờ vào repo: nằm trong .gitignore từ M1.
+- Sách là nền kiến thức: được dùng khái niệm, phương pháp giảng, thứ tự dạy,
+  độ khó tăng dần và các LOẠI bài tập của từng chủ đề.
+- Từ sách, lập file content/exercise-specs.md mô tả mỗi chủ đề cần loại bài
+  nào, độ khó nào, số lượng bao nhiêu (viết bằng lời của mình).
+- Thế cờ bài tập lấy từ kho Lichess theo chủ đề và độ khó khớp với spec.
+  Loại bài không có trong kho thì sinh thế cờ mới, kiểm tra bằng engine.
+- Không đưa vào repo: lời văn của sách (kể cả bản dịch sát), sơ đồ, và các
+  thế cờ bài tập lấy trực tiếp từ sách.
+
+## Cách làm việc
+- Trả lời bằng tiếng Việt, ngắn gọn, đúng trọng tâm.
+- Chỗ nào chưa rõ thì hỏi, không tự suy diễn.
+- Mỗi lần chỉ làm một mốc nhỏ. Trước khi code, nêu kế hoạch và danh sách
+  file sẽ tạo hoặc sửa, chờ chủ dự án đồng ý.
+- Khi có lỗi: giải thích nguyên nhân và cách sửa trước, được duyệt rồi mới sửa.
+- Làm xong mốc nào thì tự chạy thử, báo cáo kết quả và vấn đề còn tồn tại.
+- Giải thích ngắn gọn phần code mới để chủ dự án học được.

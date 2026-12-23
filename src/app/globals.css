@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Colour palette. Change a value here and every page follows. */
+:root {
+  --background: #f7f5f0;
+  --surface: #ffffff;
+  --foreground: #1c1b19;
+  --muted: #5f5b53;
+  --line: #ddd8cc;
+  --accent: #2f6b4f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161512;
+    --surface: #211f1b;
+    --foreground: #eeebe4;
+    --muted: #a8a297;
+    --line: #38352e;
+    --accent: #7fc09f;
+  }
+}
+
+/* Expose the palette to Tailwind as bg-surface, text-muted, border-line... */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
