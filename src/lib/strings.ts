@@ -20,7 +20,48 @@ export const strings = {
   },
   importGames: {
     title: "Review your games",
-    placeholder: "Game import is coming soon.",
+    intro: "Bring in a game from your account, or paste one.",
+    versus: "vs",
+    sources: { chesscom: "Chess.com", lichess: "Lichess" },
+    account: {
+      heading: "From your account",
+      site: "Site",
+      username: "Username",
+      submit: "Get recent games",
+      loading: "Loading…",
+    },
+    paste: {
+      heading: "Paste a game",
+      label: "PGN",
+      placeholder: "1. e4 e5 2. Nf3 Nc6 …",
+      submit: "Open game",
+    },
+    outcome: { won: "Won", lost: "Lost", draw: "Draw" },
+    errors: {
+      "bad-request":
+        "That does not look like a username. Use letters, digits, - and _ only.",
+      "not-found": "No player with that username was found.",
+      "rate-limited": "Too many requests right now. Please wait a minute and try again.",
+      unavailable: "Could not reach the site. Please try again shortly.",
+      empty: "No recent standard chess games were found for this account.",
+    },
+    pgnErrors: {
+      empty: "Paste a game first.",
+      invalid: "This PGN could not be read. Check for typos or an illegal move.",
+      variant: "Only standard chess is supported, not variants.",
+      "no-moves": "This PGN has no moves.",
+    },
+  },
+  gameView: {
+    title: "Game",
+    notFound: "This game is not saved in this browser.",
+    unreadable: "This game could not be read.",
+    backToImport: "Import another game",
+    original: {
+      chesscom: "View on Chess.com",
+      lichess: "View on Lichess",
+      pgn: "",
+    },
   },
   board: {
     title: "Board",

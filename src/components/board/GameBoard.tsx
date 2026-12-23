@@ -32,26 +32,41 @@ function statusText(status: GameStatus, turn: Color): string {
   return s.toMove[turn];
 }
 
-export function GameBoard() {
+interface GameBoardProps {
+  /** Moves of an existing game to show. Leave out for an empty board. */
+  initialMoves?: PlayedMove[];
+  startFen?: string;
+  /** View only: step through the moves, but no new moves can be played. */
+  readOnly?: boolean;
+  initialOrientation?: Color;
+}
+
+export function GameBoard({
+  initialMoves,
+  startFen = START_FEN,
+  readOnly = false,
+  initialOrientation = "white",
+}: GameBoardProps) {
   // The whole game is two values: the moves played, and how many of them
   // are currently shown (ply). Everything else is calculated from these.
-  const [moves, setMoves] = useState<PlayedMove[]>([]);
+  const [moves, setMoves] = useState<PlayedMove[]>(initialMoves ?? []);
   const [ply, setPly] = useState(0);
-  const [orientation, setOrientation] = useState<Color>("white");
+  const [orientation, setOrientation] = useState<Color>(initialOrientation);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(null);
   const [syncToken, setSyncToken] = useState(0);
 
-  const fen = fenAt(moves, ply);
+  const fen = fenAt(moves, ply, startFen);
   const turn = turnOf(fen);
 
   // useMemo: recalculate only when the position changes, not on every render.
   const status = useMemo(
-    () => gameStatus([START_FEN, ...moves.slice(0, ply).map((move) => move.fen)]),
-    [moves, ply],
+    () => gameStatus([startFen, ...moves.slice(0, ply).map((move) => move.fen)]),
+    [moves, ply, startFen],
   );
   const destinations = useMemo(
-    () => (status.kind === "playing" ? legalDestinations(fen) : NO_MOVES),
-    [fen, status.kind],
+    () =>
+      status.kind === "playing" && !readOnly ? legalDestinations(fen) : NO_MOVES,
+    [fen, status.kind, readOnly],
   );
   const inCheck = useMemo(() => isCheck(fen), [fen]);
   const lastMove = useMemo<[string, string] | undefined>(() => {
@@ -147,17 +162,27 @@ export function GameBoard() {
           {statusText(status, turn)}
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-line bg-surface">
-          <MoveList moves={moves} ply={ply} onSelect={goTo} />
+          <MoveList
+            moves={moves}
+            ply={ply}
+            onSelect={goTo}
+            firstMoveNumber={Number(startFen.split(" ")[5]) || 1}
+            blackStarts={turnOf(startFen) === "black"}
+          />
         </div>
         <BoardControls
           ply={ply}
           totalPlies={moves.length}
           onGoTo={goTo}
           onFlip={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
-          onNewGame={() => {
-            setMoves([]);
-            setPly(0);
-          }}
+          onNewGame={
+            readOnly
+              ? undefined
+              : () => {
+                  setMoves([]);
+                  setPly(0);
+                }
+          }
         />
         <p className="text-xs text-muted">{strings.board.keyboardHint}</p>
       </aside>

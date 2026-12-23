@@ -9,9 +9,19 @@ interface MoveListProps {
   /** Number of half-moves currently shown on the board. */
   ply: number;
   onSelect: (ply: number) => void;
+  /** Number of the first move; not 1 when the game starts from a set-up position. */
+  firstMoveNumber?: number;
+  /** True when Black makes the first move in the list. */
+  blackStarts?: boolean;
 }
 
-export function MoveList({ moves, ply, onSelect }: MoveListProps) {
+export function MoveList({
+  moves,
+  ply,
+  onSelect,
+  firstMoveNumber = 1,
+  blackStarts = false,
+}: MoveListProps) {
   const activeRef = useRef<HTMLButtonElement>(null);
 
   // Keep the highlighted move visible when the list is longer than its box.
@@ -24,14 +34,16 @@ export function MoveList({ moves, ply, onSelect }: MoveListProps) {
   }
 
   // Group half-moves into rows: "1. e4 e5", "2. Nf3 Nc6", ...
-  const rows: { number: number; white: number; black?: number }[] = [];
-  for (let i = 0; i < moves.length; i += 2) {
-    rows.push({
-      number: i / 2 + 1,
-      white: i + 1,
-      black: i + 1 < moves.length ? i + 2 : undefined,
-    });
-  }
+  // If Black moves first (a set-up position), the first row starts with a gap.
+  const offset = blackStarts ? 1 : 0;
+  const rows: { number: number; white?: number; black?: number }[] = [];
+  moves.forEach((_, index) => {
+    const slot = index + offset;
+    const rowIndex = Math.floor(slot / 2);
+    rows[rowIndex] ??= { number: firstMoveNumber + rowIndex };
+    if (slot % 2 === 0) rows[rowIndex].white = index + 1;
+    else rows[rowIndex].black = index + 1;
+  });
 
   const moveButton = (movePly: number) => {
     const active = movePly === ply;
@@ -57,7 +69,7 @@ export function MoveList({ moves, ply, onSelect }: MoveListProps) {
           <span className="py-1 pr-2 text-right tabular-nums text-muted">
             {row.number}.
           </span>
-          {moveButton(row.white)}
+          {row.white ? moveButton(row.white) : <span className="px-2 py-1 text-muted">…</span>}
           {row.black ? moveButton(row.black) : <span />}
         </li>
       ))}

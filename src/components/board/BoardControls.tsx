@@ -5,7 +5,8 @@ interface BoardControlsProps {
   totalPlies: number;
   onGoTo: (ply: number) => void;
   onFlip: () => void;
-  onNewGame: () => void;
+  /** Leave out to hide the "New game" button. */
+  onNewGame?: () => void;
 }
 
 const buttonClass =
@@ -40,9 +41,11 @@ export function BoardControls({
       <button type="button" className={buttonClass} onClick={onFlip}>
         {s.flip}
       </button>
-      <button type="button" className={buttonClass} onClick={onNewGame} disabled={totalPlies === 0}>
-        {s.newGame}
-      </button>
+      {onNewGame && (
+        <button type="button" className={buttonClass} onClick={onNewGame} disabled={totalPlies === 0}>
+          {s.newGame}
+        </button>
+      )}
     </div>
   );
 }

@@ -6,13 +6,13 @@ your own weaknesses.
 
 **Live:** https://chess-coach-alpha-three.vercel.app
 
-**Status:** early development. A playable board is at `/board`; game review comes next.
+**Status:** early development. You can import a game at `/import` (paste PGN, or fetch from chess.com / Lichess) and step through it. Engine review comes next.
 
 ## Roadmap (phase 1)
 
 - [x] M1 — Project skeleton, deployable
 - [x] M2 — Legal-move chessboard, move list, step back and forward
-- [ ] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
+- [x] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
 - [ ] M4 — Stockfish evaluation, evaluation graph, move classification
 - [ ] M5 — Key moments with written explanations
 - [ ] M6 — Play against an easy engine, then review
