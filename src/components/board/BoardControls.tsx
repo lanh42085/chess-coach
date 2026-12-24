@@ -7,10 +7,12 @@ interface BoardControlsProps {
   onFlip: () => void;
   /** Leave out to hide the "New game" button. */
   onNewGame?: () => void;
+  /** Bigger buttons, for the review screen where stepping is the main action. */
+  large?: boolean;
 }
 
-const buttonClass =
-  "rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line";
+const baseClass =
+  "rounded-md border border-line bg-surface font-medium transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line";
 
 export function BoardControls({
   ply,
@@ -18,10 +20,12 @@ export function BoardControls({
   onGoTo,
   onFlip,
   onNewGame,
+  large = false,
 }: BoardControlsProps) {
   const atStart = ply === 0;
   const atEnd = ply === totalPlies;
   const s = strings.board.controls;
+  const buttonClass = `${baseClass} ${large ? "px-5 py-2.5 text-lg" : "px-3 py-2 text-sm"}`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -38,7 +42,7 @@ export function BoardControls({
         ⏭
       </button>
       <span className="flex-1" />
-      <button type="button" className={buttonClass} onClick={onFlip}>
+      <button type="button" className={`${baseClass} px-3 py-2 text-sm`} onClick={onFlip}>
         {s.flip}
       </button>
       {onNewGame && (

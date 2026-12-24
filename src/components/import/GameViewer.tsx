@@ -2,8 +2,8 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { GameBoard } from "@/components/board/GameBoard";
-import { parsePgn } from "@/lib/chess/pgn";
+import { ReviewBoard } from "@/components/analysis/ReviewBoard";
+import { gameEnd, parsePgn } from "@/lib/chess/pgn";
 import type { PlayerInfo } from "@/lib/importers/types";
 import { saveGame, useStoredGame } from "@/lib/storage/games";
 import { fetchMyGame } from "@/lib/storage/remote";
@@ -95,12 +95,13 @@ export function GameViewer({ params }: { params: Promise<{ id: string }> }) {
       </header>
 
       {/* key: a different game gets a fresh board instead of reusing state */}
-      <GameBoard
+      <ReviewBoard
         key={game.id}
-        initialMoves={parsed.moves}
+        gameId={game.id}
+        moves={parsed.moves}
         startFen={parsed.startFen}
+        end={gameEnd(parsed)}
         initialOrientation={game.userColor ?? "white"}
-        readOnly
       />
 
       <Link href="/import" className="text-accent underline underline-offset-4">

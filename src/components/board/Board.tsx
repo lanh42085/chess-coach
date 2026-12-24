@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { Chessground } from "chessground";
 import type { Api } from "chessground/api";
+import type { DrawShape } from "chessground/draw";
 import type { Key } from "chessground/types";
 import "chessground/assets/chessground.base.css";
 import "chessground/assets/chessground.brown.css";
@@ -30,6 +31,10 @@ interface BoardProps {
    * user cancels a promotion and the pawn must return to where it was.
    */
   syncToken: number;
+  /** Arrows drawn on the board, e.g. the engine's best move. */
+  arrows?: readonly { from: string; to: string; brush?: string }[];
+  /** A small round mark on one square, e.g. "??" on the piece that just moved. */
+  badge?: { square: string; text: string; color: string } | null;
 }
 
 export function Board({
@@ -41,6 +46,8 @@ export function Board({
   lastMove,
   onMove,
   syncToken,
+  arrows,
+  badge,
 }: BoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<Api | null>(null);
@@ -77,6 +84,29 @@ export function Board({
       },
     });
   }, [fen, orientation, turnColor, destinations, inCheck, lastMove, onMove, syncToken]);
+
+  // Arrows and the badge are separate from the position, so they get their own effect.
+  useEffect(() => {
+    const shapes: DrawShape[] = (arrows ?? []).map((arrow) => ({
+      orig: arrow.from as Key,
+      dest: arrow.to as Key,
+      brush: arrow.brush ?? "green",
+    }));
+    if (badge) {
+      // chessground draws this SVG in a 100 x 100 box over the square;
+      // the circle sits in the top-right corner, like a sticker on the piece.
+      shapes.push({
+        orig: badge.square as Key,
+        customSvg: {
+          html:
+            `<circle cx="80" cy="20" r="19" fill="${badge.color}" stroke="#fff" stroke-width="3"/>` +
+            `<text x="80" y="29" text-anchor="middle" font-size="25" font-weight="700" ` +
+            `font-family="sans-serif" fill="#fff">${badge.text}</text>`,
+        },
+      });
+    }
+    apiRef.current?.setAutoShapes(shapes);
+  }, [arrows, badge]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }

@@ -109,6 +109,39 @@ export const strings = {
     haveAccount: "Already have an account?",
     genericError: "That did not work. Check your details and try again.",
   },
+  analysis: {
+    analyzing: "Analyzing",
+    done: "Analysis complete",
+    thinking: "Thinking…",
+    engineLines: "Engine lines",
+    depth: "depth",
+    graphLabel: "Evaluation over the game. Click to jump to a move.",
+    bestWas: "Best was",
+    classes: {
+      best: "Best move",
+      good: "Good move",
+      inaccuracy: "Inaccuracy",
+      mistake: "Mistake",
+      blunder: "Blunder",
+    },
+    summary: { heading: "Move quality", white: "White", black: "Black" },
+    // Shown at the last move. "white"/"black" is the side that lost.
+    gameEnd: {
+      heading: "Game over",
+      result: { "1-0": "White wins.", "0-1": "Black wins.", "1/2-1/2": "Draw." },
+      checkmate: "Checkmate.",
+      resignation: { white: "White resigned.", black: "Black resigned." },
+      time: { white: "White ran out of time.", black: "Black ran out of time." },
+      timeDraw: "Time ran out, but the other side could not checkmate.",
+      abandoned: { white: "White left the game.", black: "Black left the game." },
+      agreement: "The players agreed to a draw.",
+    },
+    variation: {
+      label: "Trying your own line",
+      back: "Back to the game",
+      hint: "Drag a piece to try a different move.",
+    },
+  },
   gameView: {
     title: "Game",
     notFound: "This game was not found in this browser or in your account.",
@@ -124,6 +157,7 @@ export const strings = {
     title: "Board",
     noMoves: "No moves yet. Drag a piece to start.",
     keyboardHint: "Tip: use the ← and → keys to step through the game.",
+    review: { button: "Review this game", eventName: "Free board" },
     status: {
       toMove: { white: "White to move", black: "Black to move" },
       checkmate: {

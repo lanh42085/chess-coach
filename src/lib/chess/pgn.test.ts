@@ -130,3 +130,64 @@ describe("gameFromPgn", () => {
     expect(gameFromPgn("")).toEqual({ ok: false, error: "empty" });
   });
 });
+
+describe("pgnFromMoves", () => {
+  it("writes a game that parsePgn reads back unchanged", async () => {
+    const { pgnFromMoves } = await import("./pgn");
+    const { playMove, START_FEN } = await import("./game");
+    // Fool's mate: 1. f3 e5 2. g4 Qh4#
+    const steps: [string, string][] = [["f2", "f3"], ["e7", "e5"], ["g2", "g4"], ["d8", "h4"]];
+    let fen = START_FEN;
+    const moves = steps.map(([from, to]) => {
+      const move = playMove(fen, from, to)!;
+      fen = move.fen;
+      return move;
+    });
+    const pgn = pgnFromMoves(moves, { result: "0-1", playedAt: new Date("2026-12-24T09:30:15Z") });
+    expect(pgn).toContain("1. f3 e5 2. g4 Qh4# 0-1");
+    const parsed = parsePgn(pgn);
+    expect(parsed.ok && parsed.moves.map((m) => m.san)).toEqual(["f3", "e5", "g4", "Qh4#"]);
+    expect(parsed.ok && parsed.result).toBe("0-1");
+    expect(parsed.ok && parsed.headers.UTCDate).toBe("2026.12.24");
+  });
+
+  it("numbers moves correctly when Black starts from a set-up position", async () => {
+    const { pgnFromMoves } = await import("./pgn");
+    const { playMove } = await import("./game");
+    const startFen = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 10";
+    const first = playMove(startFen, "e8", "e7")!;
+    const second = playMove(first.fen, "e2", "e4")!;
+    const pgn = pgnFromMoves([first, second], { startFen });
+    expect(pgn).toContain("10... Ke7 11. e4 *");
+    const parsed = parsePgn(pgn);
+    expect(parsed.ok && parsed.startFen).toBe(startFen);
+  });
+});
+
+describe("gameEnd", () => {
+  const end = async (pgn: string) => {
+    const { gameEnd } = await import("./pgn");
+    const parsed = parsePgn(pgn);
+    if (!parsed.ok) throw new Error("bad test PGN");
+    return gameEnd(parsed);
+  };
+
+  it("sees checkmate on the board", async () => {
+    expect(await end('[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1')).toEqual({ reason: "checkmate", result: "0-1" });
+  });
+  it("reads Lichess 'Normal' with a winner as resignation", async () => {
+    expect(await end('[Result "1-0"]\n[Termination "Normal"]\n\n1. e4 e5 1-0')).toEqual({ reason: "resignation", result: "1-0" });
+  });
+  it("reads time forfeits from both sites", async () => {
+    expect((await end('[Result "1-0"]\n[Termination "Time forfeit"]\n\n1. e4 e5 1-0'))?.reason).toBe("time");
+    expect((await end('[Result "0-1"]\n[Termination "Bob won on time"]\n\n1. e4 e5 0-1'))?.reason).toBe("time");
+  });
+  it("reads chess.com sentences", async () => {
+    expect((await end('[Result "1-0"]\n[Termination "Alice won by resignation"]\n\n1. e4 e5 1-0'))?.reason).toBe("resignation");
+    expect((await end('[Result "1/2-1/2"]\n[Termination "Game drawn by agreement"]\n\n1. e4 e5 1/2-1/2'))?.reason).toBe("agreement");
+  });
+  it("gives unknown without a Termination tag, and null without a result", async () => {
+    expect((await end('[Result "1-0"]\n\n1. e4 e5 1-0'))?.reason).toBe("unknown");
+    expect(await end("1. e4 e5 *")).toBeNull();
+  });
+});

@@ -9,6 +9,9 @@
   --line: #ddd8cc;
   --accent: #2f6b4f;
   --danger: #b3402e;
+  /* Move quality: inaccuracy, mistake; blunders use --danger. */
+  --inaccuracy: #a8790a;
+  --mistake: #c2620c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +23,8 @@
     --line: #38352e;
     --accent: #7fc09f;
     --danger: #e58a78;
+    --inaccuracy: #e3c05a;
+    --mistake: #f0a35c;
   }
 }
 
@@ -32,6 +37,8 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-danger: var(--danger);
+  --color-inaccuracy: var(--inaccuracy);
+  --color-mistake: var(--mistake);
   --font-sans: var(--font-geist-sans);
 }
 

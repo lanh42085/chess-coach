@@ -50,5 +50,5 @@ next-env.d.ts
 # local Claude Code settings
 .claude/settings.local.json
 
-.vercel
-.env*
+# Stockfish engine files, copied from node_modules by scripts/copy-engine.mjs
+/public/engine/

@@ -3,6 +3,11 @@
 // Holds the state of one game and wires the pieces together:
 // Board (what you see), MoveList, BoardControls and PromotionDialog.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth/client";
+import { gameFromPgn, pgnFromMoves } from "@/lib/chess/pgn";
+import { saveGame } from "@/lib/storage/games";
+import { pushGames } from "@/lib/storage/remote";
 import {
   START_FEN,
   fenAt,
@@ -75,6 +80,29 @@ export function GameBoard({
   }, [moves, ply]);
 
   const resyncBoard = () => setSyncToken((token) => token + 1);
+
+  // When the game is over, it can be stored like an imported game and
+  // opened on the review screen.
+  const router = useRouter();
+  const { data: session } = authClient.useSession();
+  const signedIn = Boolean(session?.user);
+  const canReview = !readOnly && status.kind !== "playing" && ply === moves.length;
+
+  const reviewGame = () => {
+    const result =
+      status.kind === "checkmate" ? (status.winner === "white" ? "1-0" : "0-1") : "1/2-1/2";
+    const pgn = pgnFromMoves(moves, {
+      startFen,
+      result,
+      playedAt: new Date(),
+      event: strings.board.review.eventName,
+    });
+    const stored = gameFromPgn(pgn);
+    if (!stored.ok) return; // cannot happen: every move came from our own board
+    saveGame(stored.game);
+    if (signedIn) void pushGames([stored.game]);
+    router.push(`/games/${stored.game.id}`);
+  };
 
   const commitMove = useCallback(
     (from: string, to: string, promotion?: PromotionPiece) => {
@@ -161,6 +189,15 @@ export function GameBoard({
         >
           {statusText(status, turn)}
         </p>
+        {canReview && (
+          <button
+            type="button"
+            onClick={reviewGame}
+            className="rounded-md bg-accent px-4 py-3 font-semibold text-background transition hover:opacity-90"
+          >
+            {strings.board.review.button}
+          </button>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-line bg-surface">
           <MoveList
             moves={moves}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { MoveClass } from "@/lib/analysis/types";
 import type { PlayedMove } from "@/lib/chess/game";
 import { strings } from "@/lib/strings";
 
@@ -13,7 +14,17 @@ interface MoveListProps {
   firstMoveNumber?: number;
   /** True when Black makes the first move in the list. */
   blackStarts?: boolean;
+  /** The engine's verdict per move, when the game has been analyzed. */
+  classes?: readonly (MoveClass | null | undefined)[];
 }
+
+// The chess annotation symbols for weak moves, and the colour of each.
+// (The mark for every move, good ones included, is drawn on the board.)
+const MARKS: Partial<Record<MoveClass, { symbol: string; className: string }>> = {
+  inaccuracy: { symbol: "?!", className: "text-inaccuracy" },
+  mistake: { symbol: "?", className: "text-mistake" },
+  blunder: { symbol: "??", className: "text-danger" },
+};
 
 export function MoveList({
   moves,
@@ -21,6 +32,7 @@ export function MoveList({
   onSelect,
   firstMoveNumber = 1,
   blackStarts = false,
+  classes,
 }: MoveListProps) {
   const activeRef = useRef<HTMLButtonElement>(null);
 
@@ -47,17 +59,23 @@ export function MoveList({
 
   const moveButton = (movePly: number) => {
     const active = movePly === ply;
+    const moveClass = classes?.[movePly - 1];
+    const mark = moveClass ? MARKS[moveClass] : undefined;
     return (
       <button
         ref={active ? activeRef : undefined}
         type="button"
         onClick={() => onSelect(movePly)}
         aria-current={active ? "step" : undefined}
+        title={moveClass ? strings.analysis.classes[moveClass] : undefined}
         className={`rounded px-2 py-1 text-left font-medium ${
           active ? "bg-accent text-background" : "hover:bg-line"
         }`}
       >
         {moves[movePly - 1].san}
+        {mark && (
+          <span className={`ml-0.5 font-bold ${active ? "" : mark.className}`}>{mark.symbol}</span>
+        )}
       </button>
     );
   };

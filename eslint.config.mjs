@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party engine build, copied from node_modules:
+    "public/engine/**",
   ]),
 ]);
 

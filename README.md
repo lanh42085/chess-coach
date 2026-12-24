@@ -6,7 +6,7 @@ your own weaknesses.
 
 **Live:** https://chess-coach-alpha-three.vercel.app
 
-**Status:** early development. You can import a game at `/import` (paste PGN, or fetch from chess.com / Lichess) and step through it. Engine review comes next.
+**Status:** early development. You can import a game at `/import` (paste PGN, or fetch from chess.com / Lichess). Opening it runs Stockfish in your browser: every move is graded, and you can try other moves on the board. Explanations in words come next.
 
 ## Roadmap (phase 1)
 
@@ -14,7 +14,7 @@ your own weaknesses.
 - [x] M2 — Legal-move chessboard, move list, step back and forward
 - [x] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
 - [x] M3b — Accounts (Neon Auth) and saved games in Postgres
-- [ ] M4 — Stockfish evaluation, evaluation graph, move classification
+- [x] M4 — Stockfish evaluation, evaluation graph, move classification
 - [ ] M5 — Key moments with written explanations
 - [ ] M6 — Play against an easy engine, then review
 - [ ] M7 — Short beginner path
