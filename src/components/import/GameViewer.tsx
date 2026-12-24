@@ -1,11 +1,12 @@
 "use client";
 
-import { use, useMemo } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { GameBoard } from "@/components/board/GameBoard";
 import { parsePgn } from "@/lib/chess/pgn";
 import type { PlayerInfo } from "@/lib/importers/types";
-import { useStoredGame } from "@/lib/storage/games";
+import { saveGame, useStoredGame } from "@/lib/storage/games";
+import { fetchMyGame } from "@/lib/storage/remote";
 import { strings } from "@/lib/strings";
 
 const s = strings.gameView;
@@ -29,11 +30,31 @@ function playerLabel(player: PlayerInfo): string {
 export function GameViewer({ params }: { params: Promise<{ id: string }> }) {
   // `use` unwraps the promise Next.js passes for URL parameters.
   const { id } = use(params);
-  const game = useStoredGame(decodeURIComponent(id));
+  const gameId = decodeURIComponent(id);
+  const game = useStoredGame(gameId);
   const parsed = useMemo(() => (game ? parsePgn(game.pgn) : null), [game]);
+  // The id we already looked up in the account without finding it.
+  const [missingId, setMissingId] = useState<string | null>(null);
+
+  // Not in this browser: maybe it was saved from another device. Ask the
+  // server; if it has the game, store it here and the page shows it.
+  useEffect(() => {
+    if (game !== null) return;
+    let cancelled = false;
+    void fetchMyGame(gameId).then((remote) => {
+      if (cancelled) return;
+      if (remote) saveGame(remote);
+      else setMissingId(gameId);
+    });
+    return () => {
+      cancelled = true; // the visitor moved on before the answer came
+    };
+  }, [game, gameId]);
 
   if (game === undefined) return null; // first paint, storage not read yet
-  if (game === null) return <Message text={s.notFound} />;
+  if (game === null) {
+    return missingId === gameId ? <Message text={s.notFound} /> : null;
+  }
   if (!parsed?.ok) return <Message text={s.unreadable} />;
 
   return (

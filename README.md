@@ -13,6 +13,7 @@ your own weaknesses.
 - [x] M1 — Project skeleton, deployable
 - [x] M2 — Legal-move chessboard, move list, step back and forward
 - [x] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
+- [x] M3b — Accounts (Neon Auth) and saved games in Postgres
 - [ ] M4 — Stockfish evaluation, evaluation graph, move classification
 - [ ] M5 — Key moments with written explanations
 - [ ] M6 — Play against an easy engine, then review
@@ -35,7 +36,16 @@ npm test       # run the unit tests
 
 Then open http://localhost:3000.
 
-Environment variables are listed in `.env.example`. None are needed yet.
+Importing and viewing games works without any setup. Accounts and saved
+games need a [Neon](https://neon.com) project with Auth enabled: copy
+`.env.example` to `.env.local`, fill in the values, then create the tables:
+
+```bash
+npm run db:migrate
+```
+
+Database changes live in `db/migrations` as plain SQL files, applied in name
+order.
 
 ## License
 

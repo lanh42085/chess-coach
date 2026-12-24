@@ -1,7 +1,8 @@
 "use client";
 
-// Imported games are kept in the browser (localStorage) for now, so the app
-// works without an account. A later milestone syncs them to the database.
+// Imported games are kept in the browser (localStorage), so the app works
+// without an account. For signed-in users they are also copied to the
+// database (see ./remote.ts).
 import { useMemo, useSyncExternalStore } from "react";
 import type { ImportedGame } from "@/lib/importers/types";
 
@@ -59,4 +60,25 @@ export function useStoredGame(id: string): ImportedGame | null | undefined {
     if (raw === null) return undefined;
     return parse(raw).find((game) => game.id === id) ?? null;
   }, [raw, id]);
+}
+
+/** Every game stored in this browser, newest first (empty until read). */
+export function useStoredGames(): ImportedGame[] {
+  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
+  return useMemo(() => (raw === null ? [] : parse(raw)), [raw]);
+}
+
+/** A one-off read, for code that runs outside rendering. */
+export function readStoredGames(): ImportedGame[] {
+  return parse(readRaw());
+}
+
+/** Forget every game in this browser (used when signing out). */
+export function clearStoredGames(): void {
+  try {
+    window.localStorage.removeItem(KEY);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  } catch {
+    // Storage blocked: nothing was stored anyway.
+  }
 }

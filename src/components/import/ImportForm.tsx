@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth/client";
 import { gameFromPgn } from "@/lib/chess/pgn";
 import {
   USERNAME_PATTERN,
@@ -9,8 +10,10 @@ import {
   type ImportedGame,
 } from "@/lib/importers/types";
 import { saveGame } from "@/lib/storage/games";
+import { pushGames } from "@/lib/storage/remote";
 import { strings } from "@/lib/strings";
 import { GameList } from "./GameList";
+import { SavedGames } from "./SavedGames";
 
 type Source = "chesscom" | "lichess";
 
@@ -36,9 +39,14 @@ export function ImportForm() {
   const [pgn, setPgn] = useState("");
   const [pgnError, setPgnError] = useState<string | null>(null);
 
-  // Remember the game in this browser, then show it.
+  const { data: session } = authClient.useSession();
+  const signedIn = Boolean(session?.user);
+
+  // Remember the game in this browser, then show it. For a signed-in user
+  // it is also saved to their account.
   const open = (game: ImportedGame) => {
     saveGame(game);
+    if (signedIn) void pushGames([game]);
     router.push(`/games/${game.id}`);
   };
 
@@ -153,6 +161,8 @@ export function ImportForm() {
           </button>
         </form>
       </section>
+
+      <SavedGames onOpen={open} />
     </div>
   );
 }

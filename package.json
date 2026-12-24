@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
+    "@neon/auth": "^0.9.0",
+    "@neondatabase/serverless": "^1.2.2",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
     "next": "16.5.3",

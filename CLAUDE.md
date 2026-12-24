@@ -27,7 +27,10 @@
 - Đăng nhập bằng Neon Auth (Google hoặc email). Khách chưa đăng nhập vẫn chơi
   và review được, dữ liệu lưu tạm trong trình duyệt, đăng nhập thì đẩy lên DB.
   Điểm yếu và bài tập cá nhân chỉ có khi đã đăng nhập.
-- DB: 1 project Neon, nhánh main (chạy thật) và nhánh dev (thử). Không Docker.
+- DB: 1 project Neon (vùng Singapore), nhánh production (chạy thật) và nhánh
+  dev (thử, dùng ở máy). Mỗi nhánh có người dùng Neon Auth riêng. Không Docker.
+  Thay đổi lược đồ viết thành file SQL trong db/migrations, chạy bằng
+  `npm run db:migrate`.
 - LLM: Claude Haiku 5.5 (model id claude-haiku-5-5).
 - Sách nền: bộ Learning Chess Step 1-6 làm khung cho exercise-specs.md.
 - Thư mục sách tên thật là "Sách/"; .gitignore ghi cả "Sách/" và "sach/".
