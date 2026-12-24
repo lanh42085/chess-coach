@@ -1,0 +1,188 @@
+// Turns the facts found by ./explainMove.ts into sentences. No chess is
+// decided here: this file only chooses words. (Later an LLM may rephrase
+// these sentences; it will be given the same facts and nothing more.)
+import type { Color } from "@/lib/chess/game";
+import { strings } from "@/lib/strings";
+import type { PieceType } from "./board";
+import type { Fact, LessonTag, MoveExplanation, Outcome, Problem } from "./explainMove";
+import { showLine, showMove, type MoveStyle } from "./words";
+
+const s = strings.explain;
+
+export interface ExplanationText {
+  /** Part 1: what the move did, and what went wrong. */
+  happened: string[];
+  /** Part 2: the rule to take to the next game. */
+  principle: string | null;
+  /** Part 3: the better move and what it achieves. */
+  better: string[];
+  /** True when the played move was fine and `better` is only another option. */
+  alternative: boolean;
+  /** Part 4: the question to ask before a similar move. */
+  question: string | null;
+  tag: LessonTag | null;
+}
+
+/** "Captures the {captured} on {square}." + values -> a finished sentence. */
+function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
+}
+
+/** ["n", "p", "p"] -> "a knight and two pawns" */
+export function listPieces(pieces: readonly PieceType[]): string {
+  const counts = new Map<PieceType, number>();
+  for (const piece of pieces) counts.set(piece, (counts.get(piece) ?? 0) + 1);
+  const words = ["a", "two", "three", "four", "five", "six", "seven", "eight"];
+  const parts = [...counts].map(([piece, count]) =>
+    count === 1 ? `a ${s.pieces[piece]}` : `${words[count - 1] ?? count} ${s.plurals[piece]}`,
+  );
+  if (parts.length <= 1) return parts[0] ?? "";
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function factText(fact: Fact): string {
+  switch (fact.kind) {
+    case "mate":
+      return s.facts.mate;
+    case "check":
+      return s.facts.check;
+    case "capture":
+      return fact.recapture
+        ? fill(s.facts.recapture, { square: fact.square })
+        : fill(s.facts.capture, { captured: s.pieces[fact.captured], square: fact.square });
+    case "escapes":
+      return fill(s.facts.escapes, { piece: s.pieces[fact.piece] });
+    case "defends":
+      return fill(s.facts.defends, { piece: s.pieces[fact.piece], square: fact.square });
+    case "threatens":
+      return fill(s.facts.threatens, { piece: s.pieces[fact.piece], square: fact.square });
+    case "attacks": {
+      const values = {
+        piece: s.pieces[fact.piece],
+        square: fact.square,
+        with: s.pieces[fact.with],
+        plural: s.plurals[fact.piece],
+      };
+      if (!fact.trade) return fill(s.facts.attacksDefended, values);
+      return fill(fact.piece === fact.with ? s.facts.tradeSame : s.facts.tradeOther, values);
+    }
+  }
+}
+
+function problemText(problem: Problem): string {
+  switch (problem.tag) {
+    case "hanging-piece":
+      return fill(s.problems[problem.how], {
+        piece: s.pieces[problem.piece],
+        square: problem.square,
+      });
+    case "missed-threat":
+    case "missed-capture":
+      return fill(s.problems[problem.tag], {
+        piece: s.pieces[problem.piece],
+        square: problem.square,
+      });
+    case "count-attackers":
+    case "bad-trade":
+      return fill(s.problems[problem.tag], {
+        gave: s.pieces[problem.gave],
+        got: s.pieces[problem.got],
+        square: problem.square,
+        attackers: problem.attackers,
+        defenders: problem.defenders,
+      });
+    case "missed-mate":
+    case "allowed-mate":
+      return fill(s.problems[problem.tag], { moves: problem.moves });
+  }
+}
+
+/** The line up to its last capture, so the text shows where the material went. */
+function lineText(fen: string, sans: readonly string[], style: MoveStyle): string {
+  let end = 0;
+  sans.forEach((san, index) => {
+    if (san.includes("x")) end = index + 1;
+  });
+  return showLine(fen, sans.slice(0, Math.max(end, Math.min(sans.length, 2))), style);
+}
+
+function consequenceText(
+  fen: string,
+  outcome: Outcome,
+  mover: Color,
+  style: MoveStyle,
+): string | null {
+  if (outcome.lost.length === 0) return null;
+  const values = {
+    line: lineText(fen, outcome.sans, style),
+    side: s.sides[mover],
+    lost: listPieces(outcome.lost),
+    won: listPieces(outcome.won),
+  };
+  // Spoken moves are long, so they go after the result instead of before it.
+  const c = s.consequence;
+  if (style === "words") return fill(outcome.won.length > 0 ? c.tradedWords : c.lostWords, values);
+  return fill(outcome.won.length > 0 ? c.traded : c.lost, values);
+}
+
+/** The four parts shown on the review screen for one move. */
+export function describeMove(
+  fenBefore: string,
+  explanation: MoveExplanation,
+  style: MoveStyle = "notation",
+): ExplanationText {
+  const { facts, problem, consequence, better, mover } = explanation;
+
+  const happened = facts.map(factText);
+  if (happened.length === 0) happened.push(s.facts.quiet);
+  if (problem) happened.push(problemText(problem));
+  const cost = consequence ? consequenceText(fenBefore, consequence, mover, style) : null;
+  if (cost) happened.push(explanation.weak ? cost : `${cost} ${s.consequence.stillFine}`);
+
+  const betterText: string[] = [];
+  if (better) {
+    // A good move that was not the engine's first choice is not a mistake.
+    betterText.push(
+      explanation.weak
+        ? fill(s.better.move, { san: showMove(fenBefore, better.san, style, true) })
+        : fill(s.better.alternative, { san: showMove(fenBefore, better.san, style) }),
+    );
+    if (better.mateIn !== null) {
+      betterText.push(fill(s.better.mate, { moves: better.mateIn }));
+    } else {
+      if (better.capture) {
+        betterText.push(
+          fill(s.better.capture, {
+            piece: s.pieces[better.capture.piece],
+            square: better.capture.square,
+          }),
+        );
+      }
+      // Do not repeat "wins a bishop" right after "takes the bishop".
+      const onlyTheCapture =
+        better.capture !== null &&
+        better.outcome.won.length === 1 &&
+        better.outcome.won[0] === better.capture.piece;
+      if (better.outcome.net > 0 && better.outcome.won.length > 0 && !onlyTheCapture) {
+        betterText.push(fill(s.better.wins, { won: listPieces(better.outcome.won) }));
+      } else if (consequence && better.outcome.net === 0) {
+        betterText.push(s.better.keeps);
+      }
+    }
+    if (better.line.length > 1) {
+      betterText.push(fill(s.better.line, { line: showLine(fenBefore, better.line, style) }));
+    }
+  }
+  // A weak move with nothing concrete found: say so instead of guessing.
+  if (explanation.weak && !problem && !cost) happened.push(s.noReason);
+
+  const lesson = problem ? s.lessons[problem.tag] : null;
+  return {
+    happened,
+    principle: lesson?.principle ?? null,
+    better: betterText,
+    alternative: !explanation.weak,
+    question: lesson?.question ?? null,
+    tag: problem?.tag ?? null,
+  };
+}

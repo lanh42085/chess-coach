@@ -1,0 +1,46 @@
+// Splitting a game into opening, middlegame and endgame by what is on the
+// board, not by move number. The idea (count the pieces, look at the back
+// ranks) follows the way Lichess divides games; the exact numbers are ours.
+import { Chess } from "chess.js";
+
+export type Phase = "opening" | "middlegame" | "endgame";
+
+/** Knights, bishops, rooks and queens of both sides. */
+const ENDGAME_PIECES = 6;
+const MIDDLEGAME_PIECES = 10;
+/** Fewer own pieces than this on a back rank means that side has developed. */
+const BACK_RANK_FULL = 4;
+
+function phaseOfPosition(fen: string): Phase {
+  const board = new Chess(fen).board();
+  let pieces = 0;
+  for (const row of board) {
+    for (const cell of row) {
+      if (cell && cell.type !== "p" && cell.type !== "k") pieces += 1;
+    }
+  }
+  if (pieces <= ENDGAME_PIECES) return "endgame";
+  if (pieces <= MIDDLEGAME_PIECES) return "middlegame";
+
+  // board()[0] is Black's back rank, board()[7] is White's.
+  const onBackRank = (row: (typeof board)[number], color: "w" | "b") =>
+    row.filter((cell) => cell && cell.color === color && cell.type !== "k").length;
+  const developed =
+    onBackRank(board[7], "w") < BACK_RANK_FULL || onBackRank(board[0], "b") < BACK_RANK_FULL;
+  return developed ? "middlegame" : "opening";
+}
+
+const ORDER: Record<Phase, number> = { opening: 0, middlegame: 1, endgame: 2 };
+
+/**
+ * The phase of every position of a game. A game never goes backwards:
+ * once the middlegame has started it does not become the opening again.
+ */
+export function phasesOf(fens: readonly string[]): Phase[] {
+  let current: Phase = "opening";
+  return fens.map((fen) => {
+    const here = phaseOfPosition(fen);
+    if (ORDER[here] > ORDER[current]) current = here;
+    return current;
+  });
+}

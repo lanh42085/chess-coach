@@ -139,7 +139,113 @@ export const strings = {
     variation: {
       label: "Trying your own line",
       back: "Back to the game",
+      next: "Next move of the line",
+      guideLabel: "Following the engine's line",
+      guideEnd: "End of the engine's line.",
       hint: "Drag a piece to try a different move.",
+    },
+  },
+  // Explanations on the review screen. {curly} words are filled in by code.
+  explain: {
+    phases: { opening: "Opening", middlegame: "Middlegame", endgame: "Endgame" },
+    sides: { white: "White", black: "Black" },
+    pieces: { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" },
+    plurals: { p: "pawns", n: "knights", b: "bishops", r: "rooks", q: "queens", k: "kings" },
+    headings: {
+      happened: "What happened",
+      idea: "The idea",
+      better: "Better",
+      alternative: "Another idea",
+      ask: "Ask yourself next time",
+    },
+    facts: {
+      mate: "Checkmate.",
+      check: "Gives check.",
+      capture: "Captures the {captured} on {square}.",
+      recapture: "Takes back on {square}.",
+      escapes: "Moves the {piece} out of danger.",
+      defends: "Defends the {piece} on {square}, which could have been taken.",
+      threatens: "Now threatens to win the {piece} on {square}.",
+      tradeSame: "Attacks the {piece} on {square} and offers to trade {plural}.",
+      tradeOther: "Attacks the {piece} on {square} and offers to trade the {with} for it.",
+      attacksDefended: "Attacks the {piece} on {square}, which is defended.",
+      quiet: "A quiet move.",
+    },
+    problems: {
+      "moved-undefended": "The {piece} on {square} can simply be taken: nothing defends it.",
+      "moved-cheaper": "The {piece} on {square} can be taken by a less valuable piece.",
+      unguarded: "This move stops defending the {piece} on {square}, so it can be taken.",
+      exposed: "After this move the {piece} on {square} can be taken.",
+      "missed-threat":
+        "The {piece} on {square} was already under attack, and this move does nothing about it.",
+      "count-attackers":
+        "The capture on {square} loses material: {attackers} attacking it, {defenders} defending it.",
+      "bad-trade": "This gives up a {gave} for a {got}.",
+      "missed-capture": "The {piece} on {square} could have been won.",
+      "missed-mate": "There was a checkmate in {moves}.",
+      "allowed-mate": "This allows checkmate in {moves}.",
+    },
+    consequence: {
+      lost: "After {line}, {side} has lost {lost}.",
+      traded: "After {line}, {side} has given up {lost} for {won}.",
+      lostWords: "{side} has lost {lost}. The moves: {line}.",
+      tradedWords: "{side} has given up {lost} for {won}. The moves: {line}.",
+      stillFine: "The position is still so good that the engine does not count it as a mistake.",
+    },
+    better: {
+      move: "{san} was better.",
+      alternative: "The engine's first choice was {san}.",
+      mate: "It leads to checkmate in {moves}.",
+      capture: "It takes the {piece} on {square}.",
+      wins: "It wins {won}.",
+      keeps: "It keeps the material level.",
+      line: "Engine line: {line}",
+      show: "Show this line on the board",
+    },
+    // Moves said in plain words, for players who do not read notation yet.
+    style: { label: "Show moves as", notation: "Notation", words: "Words" },
+    words: {
+      to: "{piece} to {square}",
+      from: "{piece} from {from} to {square}",
+      takes: "{piece} takes {captured} on {square}",
+      takesFrom: "{piece} on {from} takes {captured} on {square}",
+      castleKing: "castles kingside",
+      castleQueen: "castles queenside",
+      promotes: ", promoting to a {piece}",
+      check: ", check",
+      mate: ", checkmate",
+      turn: "{number} {side}: {move}",
+    },
+    noReason: "The engine prefers another move here, but there is no simple reason to point at yet.",
+    lessons: {
+      "hanging-piece": {
+        principle: "Before you move, check that every one of your pieces still has a defender.",
+        question: "Which of my pieces does this move leave on its own?",
+      },
+      "missed-threat": {
+        principle: "Before choosing your own move, ask what the opponent's last move threatens.",
+        question: "What did their last move want to do?",
+      },
+      "count-attackers": {
+        principle: "Count the attackers and the defenders of a square before you capture on it.",
+        question: "Who has more pieces aimed at this square?",
+      },
+      "bad-trade": {
+        principle: "Think in piece values: a capture is only good if you get more than you give.",
+        question: "What do I give up, and what do I get for it?",
+      },
+      "missed-capture": {
+        principle: "A piece that can be taken for nothing is the first thing to look for.",
+        question: "Does the opponent have a piece I can win right now?",
+      },
+      "missed-mate": {
+        principle: "Look at every check first: one of them may be checkmate.",
+        question: "Which checks do I have?",
+      },
+      "allowed-mate": {
+        principle: "Check your own king before you do anything else.",
+        question: "After this move, is my king still safe?",
+      },
     },
   },
   gameView: {

@@ -8,7 +8,7 @@ import { BoardControls } from "@/components/board/BoardControls";
 import { MoveList } from "@/components/board/MoveList";
 import { PromotionDialog } from "@/components/board/PromotionDialog";
 import { GAME_DEPTH, LIVE_DEPTH, analyzeGame, finishedEval } from "@/lib/analysis/analyzeGame";
-import { buildReports, countClasses, positionScore } from "@/lib/analysis/classify";
+import { buildReports, classifyMove, countClasses, positionScore } from "@/lib/analysis/classify";
 import { formatLine, lineToSan } from "@/lib/analysis/lines";
 import type { PositionEval } from "@/lib/analysis/types";
 import { formatScore } from "@/lib/analysis/winChance";
@@ -24,24 +24,26 @@ import {
 } from "@/lib/chess/game";
 import type { EndReason } from "@/lib/chess/pgn";
 import { getEngine } from "@/lib/engine/stockfish";
+import { describeMove } from "@/lib/explain/describe";
+import { explainMove } from "@/lib/explain/explainMove";
+import { phasesOf } from "@/lib/explain/phase";
+import { showLine, showMove, type MoveStyle } from "@/lib/explain/words";
 import type { GameResult } from "@/lib/importers/types";
 import { loadAnalysis, saveAnalysis } from "@/lib/storage/analyses";
 import { strings } from "@/lib/strings";
 import { AnalysisSummary } from "./AnalysisSummary";
 import { EvalBar } from "./EvalBar";
+import { Explanation } from "./Explanation";
 import { EvalGraph } from "./EvalGraph";
 
 const s = strings.analysis;
-const CLASS_COLORS = {
-  best: "text-accent",
-  good: "",
-  inaccuracy: "text-inaccuracy",
-  mistake: "text-mistake",
-  blunder: "text-danger",
-} as const;
 
 // The sticker drawn on the piece that just moved. Fixed colours: it sits on
 // the board, which looks the same in the light and the dark theme.
+// How many moves of the engine's line "Show this line" steps through.
+const GUIDE_MOVES = 6;
+const STYLE_KEY = "chess-coach:move-style";
+
 const BADGES = {
   best: { text: "\u2605", color: "#4c9a6a" },
   good: { text: "\u2713", color: "#7d9a86" },
@@ -93,8 +95,25 @@ export function ReviewBoard({
   const [orientation, setOrientation] = useState<Color>(initialOrientation);
   // Moves the user is trying out, branching off the game at `ply`.
   const [variation, setVariation] = useState<PlayedMove[]>([]);
+  // Showing the better move steps back one move first; this remembers which
+  // move of the game to return to afterwards.
+  const [returnPly, setReturnPly] = useState<number | null>(null);
+  // The engine's line being shown move by move; "Next move" follows it for
+  // as long as the tried moves are still the start of this line.
+  const [guide, setGuide] = useState<PlayedMove[]>([]);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(null);
   const [syncToken, setSyncToken] = useState(0);
+  // Notation ("Bxd8") or plain words ("bishop takes queen on d8"); the
+  // choice is remembered in this browser.
+  const [moveStyle, setMoveStyle] = useState<MoveStyle>("notation");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the saved choice after the page loads
+    if (localStorage.getItem(STYLE_KEY) === "words") setMoveStyle("words");
+  }, []);
+  const chooseStyle = (style: MoveStyle) => {
+    setMoveStyle(style);
+    localStorage.setItem(STYLE_KEY, style);
+  };
 
   // ---- Analysis of the game itself -------------------------------------
   const [evals, setEvals] = useState<(PositionEval | undefined)[]>([]);
@@ -136,12 +155,16 @@ export function ReviewBoard({
 
   // A tried line is not part of the stored analysis: ask the engine live.
   const [live, setLive] = useState<{ fen: string; evaluation: PositionEval } | null>(null);
+  // Finished evaluations of tried positions, kept so each tried move can be
+  // explained by comparing the position before it with the one after it.
+  const [tried, setTried] = useState<Record<string, PositionEval>>({});
   useEffect(() => {
     if (!inVariation) return;
-    const over = finishedEval(fen);
-    if (over) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- no engine needed for a finished game
-      setLive({ fen, evaluation: over });
+    const known = tried[fen] ?? finishedEval(fen);
+    if (known) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- no engine needed: already worked out
+      setLive({ fen, evaluation: known });
+      if (!tried[fen]) setTried((all) => ({ ...all, [fen]: known }));
       return;
     }
     const controller = new AbortController();
@@ -152,9 +175,24 @@ export function ReviewBoard({
         signal: controller.signal,
         onUpdate: (evaluation) => setLive({ fen, evaluation }),
       })
+      .then((evaluation) => setTried((all) => ({ ...all, [fen]: evaluation })))
       .catch(() => undefined);
     return () => controller.abort();
-  }, [fen, inVariation]);
+  }, [fen, inVariation, tried]);
+
+  // Stepping quickly can leave the position before the last tried move
+  // without an evaluation; the note on that move needs it, so fetch it once
+  // the position on screen is done.
+  const previousTriedFen = variation.length > 1 ? variation[variation.length - 2].fen : null;
+  useEffect(() => {
+    if (!previousTriedFen || tried[previousTriedFen] || !tried[fen]) return;
+    const controller = new AbortController();
+    getEngine()
+      .analyze(previousTriedFen, { depth: LIVE_DEPTH, lines: 3, signal: controller.signal })
+      .then((evaluation) => setTried((all) => ({ ...all, [previousTriedFen]: evaluation })))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [previousTriedFen, fen, tried]);
 
   const current: PositionEval | undefined = inVariation
     ? live?.fen === fen
@@ -163,6 +201,16 @@ export function ReviewBoard({
     : evals[ply];
   const score = current ? positionScore(current) : null;
   const gameOver = Boolean(current?.over) || finishedEval(fen) !== null;
+
+  // True while every tried move is still a move of the engine's line.
+  const followingGuide =
+    inVariation &&
+    variation.length <= guide.length &&
+    variation.every((move, index) => move.san === guide[index].san);
+  const onGuide = followingGuide && variation.length < guide.length;
+  const nextGuideMove = useCallback(() => {
+    if (onGuide) setVariation(guide.slice(0, variation.length + 1));
+  }, [onGuide, guide, variation.length]);
 
   const destinations = useMemo(
     () => (gameOver ? new Map<string, string[]>() : legalDestinations(fen)),
@@ -182,6 +230,8 @@ export function ReviewBoard({
   const goTo = useCallback(
     (target: number) => {
       setVariation([]);
+      setReturnPly(null);
+      setGuide([]);
       setPly(Math.max(0, Math.min(moves.length, target)));
     },
     [moves.length],
@@ -216,11 +266,13 @@ export function ReviewBoard({
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         // Inside a tried line, "back" takes back one tried move first.
-        if (inVariation) setVariation(variation.slice(0, -1));
+        if (inVariation && variation.length === 1 && returnPly !== null) goTo(returnPly);
+        else if (inVariation) setVariation(variation.slice(0, -1));
         else goTo(ply - 1);
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        if (!inVariation) goTo(ply + 1);
+        if (inVariation) nextGuideMove();
+        else goTo(ply + 1);
       } else if (event.key === "Home") {
         event.preventDefault();
         goTo(0);
@@ -231,17 +283,99 @@ export function ReviewBoard({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ply, moves.length, goTo, inVariation, variation, pendingPromotion]);
+  }, [ply, moves.length, goTo, inVariation, variation, returnPly, pendingPromotion, nextGuideMove]);
 
   // ---- What to say about the move just played ---------------------------
   const report = !inVariation && ply > 0 ? reports[ply - 1] : null;
-  const bestSan =
-    report?.best && report.class !== "best" ? lineToSan(fens[ply - 1], [report.best], 1)[0] : null;
+  const phases = useMemo(() => phasesOf(fens), [fens]);
+  // The coach's note: facts worked out from the board and the engine's lines.
+  const explanation = useMemo(() => {
+    const before = evals[ply - 1];
+    const after = evals[ply];
+    if (!report || !before || !after) return null;
+    const data = explainMove({
+      fenBefore: fens[ply - 1],
+      move: moves[ply - 1],
+      previous: moves[ply - 2],
+      report,
+      evalBefore: before,
+      evalAfter: after,
+    });
+    return data ? describeMove(fens[ply - 1], data, moveStyle) : null;
+  }, [report, evals, fens, moves, ply, moveStyle]);
 
-  const badge = useMemo(
-    () => (report ? { square: moves[ply - 1].to, ...BADGES[report.class] } : null),
-    [report, moves, ply],
-  );
+  // The same note for the last move of a tried line. It appears once the
+  // engine has finished looking at the position after that move.
+  const triedNote = useMemo(() => {
+    const count = variation.length;
+    if (count === 0) return null;
+    const move = variation[count - 1];
+    const fenBefore = count > 1 ? variation[count - 2].fen : fens[ply];
+    const before = count > 1 ? tried[fenBefore] : evals[ply];
+    const after = tried[move.fen];
+    if (!before || !after) return null;
+    const triedReport = classifyMove(before, after, move, fenBefore);
+    if (!triedReport) return null;
+    const data = explainMove({
+      fenBefore,
+      move,
+      previous: count > 1 ? variation[count - 2] : moves[ply - 1],
+      report: triedReport,
+      evalBefore: before,
+      evalAfter: after,
+    });
+    const line = [...fens.slice(0, ply + 1), ...variation.map((item) => item.fen)];
+    return {
+      move,
+      report: triedReport,
+      fenBefore,
+      bestLine: before.lines[0]?.pv ?? [],
+      phase: phasesOf(line)[line.length - 1],
+      text: data ? describeMove(fenBefore, data, moveStyle) : null,
+    };
+  }, [variation, tried, evals, fens, moves, ply, moveStyle]);
+
+  /** The engine's line ("f4d6", "c7d6", ...) played out from `from`. */
+  const lineFrom = (from: string, pv: readonly string[]) => {
+    const line: PlayedMove[] = [];
+    let position = from;
+    for (const uci of pv.slice(0, GUIDE_MOVES)) {
+      const move = playMove(
+        position,
+        uci.slice(0, 2),
+        uci.slice(2, 4),
+        uci[4] as PromotionPiece | undefined,
+      );
+      if (!move) break;
+      line.push(move);
+      position = move.fen;
+    }
+    return line;
+  };
+
+  // Put the engine's line on the board in place of the move being looked
+  // at: its first move now, the rest one by one with "Next move".
+  const showBetter = () => {
+    if (triedNote) {
+      const line = lineFrom(triedNote.fenBefore, triedNote.bestLine);
+      if (line.length === 0) return;
+      const kept = variation.slice(0, -1);
+      setGuide([...kept, ...line]);
+      setVariation([...kept, line[0]]);
+    } else if (report) {
+      const line = lineFrom(fens[ply - 1], evals[ply - 1]?.lines[0]?.pv ?? []);
+      if (line.length === 0) return;
+      setReturnPly(ply);
+      setPly(ply - 1);
+      setGuide(line);
+      setVariation([line[0]]);
+    }
+  };
+
+  const badge = useMemo(() => {
+    if (triedNote) return { square: triedNote.move.to, ...BADGES[triedNote.report.class] };
+    return report ? { square: moves[ply - 1].to, ...BADGES[report.class] } : null;
+  }, [triedNote, report, moves, ply]);
 
   return (
     <div className="flex w-full max-w-5xl flex-col gap-4">
@@ -291,37 +425,88 @@ export function ReviewBoard({
           <p className="text-xs text-muted">{strings.board.keyboardHint}</p>
         </div>
 
-        <aside className="flex h-[min(70vh,36rem)] w-80 shrink-0 flex-col gap-3">
+        <aside className="flex h-[min(85vh,44rem)] w-80 shrink-0 flex-col gap-3">
+          {/* How moves are written in the note below */}
+          <div className="flex shrink-0 items-center justify-end gap-2 text-xs text-muted">
+            <span>{strings.explain.style.label}</span>
+            <div className="flex overflow-hidden rounded-md border border-line">
+              {(["notation", "words"] as const).map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  aria-pressed={moveStyle === style}
+                  onClick={() => chooseStyle(style)}
+                  className={`px-2 py-1 ${moveStyle === style ? "bg-accent font-semibold text-background" : "hover:text-foreground"}`}
+                >
+                  {strings.explain.style[style]}
+                </button>
+              ))}
+            </div>
+          </div>
           {/* Verdict on the last move, or the line being tried */}
-          <div aria-live="polite" className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
+          <div
+            aria-live="polite"
+            className="max-h-[55%] shrink-0 overflow-y-auto rounded-md border border-line bg-surface px-4 py-3 text-sm"
+          >
             {inVariation ? (
               <>
-                <p className="font-semibold text-accent">{s.variation.label}</p>
+                <p className="flex items-baseline justify-between gap-2 font-semibold text-accent">
+                  {followingGuide ? s.variation.guideLabel : s.variation.label}
+                  {followingGuide && (
+                    <span className="text-xs font-normal text-muted">
+                      {variation.length}/{guide.length}
+                    </span>
+                  )}
+                </p>
                 <p className="mt-1 max-h-24 overflow-y-auto">
-                  {formatLine(
+                  {showLine(
                     fens[ply],
                     variation.map((move) => move.san),
+                    moveStyle,
                   )}
                 </p>
                 <button
                   type="button"
-                  onClick={() => setVariation([])}
+                  onClick={() => goTo(returnPly ?? ply)}
                   className="mt-2 text-accent underline underline-offset-4"
                 >
                   {s.variation.back}
                 </button>
-              </>
-            ) : report ? (
-              <>
-                <p className={`font-semibold ${CLASS_COLORS[report.class]}`}>
-                  {moves[ply - 1].san}: {s.classes[report.class]}
-                </p>
-                {bestSan && (
-                  <p className="mt-1 text-muted">
-                    {s.bestWas} <span className="font-medium text-foreground">{bestSan}</span>
-                  </p>
+                <div className="mt-3 border-t border-line pt-3">
+                  {triedNote ? (
+                    <Explanation
+                      san={showMove(triedNote.fenBefore, triedNote.move.san, moveStyle, true)}
+                      moveClass={triedNote.report.class}
+                      phase={triedNote.phase}
+                      text={triedNote.text}
+                      onShowBetter={triedNote.text?.better.length ? showBetter : undefined}
+                    />
+                  ) : (
+                    <p className="text-muted">{s.thinking}</p>
+                  )}
+                </div>
+                {/* Under the note: carry on with the engine's line */}
+                {onGuide && (
+                  <button
+                    type="button"
+                    onClick={nextGuideMove}
+                    className="mt-3 w-full rounded-md bg-accent px-3 py-2 font-semibold text-background transition hover:opacity-90"
+                  >
+                    {s.variation.next} →
+                  </button>
+                )}
+                {followingGuide && !onGuide && (
+                  <p className="mt-3 text-muted">{s.variation.guideEnd}</p>
                 )}
               </>
+            ) : report ? (
+              <Explanation
+                san={showMove(fens[ply - 1], moves[ply - 1].san, moveStyle, true)}
+                moveClass={report.class}
+                phase={phases[ply]}
+                text={explanation}
+                onShowBetter={explanation?.better.length ? showBetter : undefined}
+              />
             ) : (
               <p className="text-muted">{s.variation.hint}</p>
             )}

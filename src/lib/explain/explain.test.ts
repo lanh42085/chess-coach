@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import type { MoveClass, PositionEval } from "@/lib/analysis/types";
+import { START_FEN, playMove } from "@/lib/chess/game";
+import { cancelTrades, exchangeValue, passTurn, playLine, threatValue } from "./board";
+import { describeMove, listPieces } from "./describe";
+import { explainMove } from "./explainMove";
+import { phasesOf } from "./phase";
+import { lineWords, moveWords } from "./words";
+
+/** A made-up engine result: score in centipawns (White's view) and a line. */
+const cp = (value: number, ...pv: string[]): PositionEval => ({
+  depth: 14,
+  lines: [{ score: { kind: "cp", value }, pv }],
+});
+const mate = (value: number, ...pv: string[]): PositionEval => ({
+  depth: 14,
+  lines: [{ score: { kind: "mate", value }, pv }],
+});
+
+/** Explain the move from -> to in `fen`, given what the engine "said". */
+function explain(
+  fen: string,
+  from: string,
+  to: string,
+  moveClass: MoveClass,
+  best: string,
+  before: PositionEval,
+  after: PositionEval,
+) {
+  const move = playMove(fen, from, to);
+  if (!move) throw new Error("illegal test move");
+  const explanation = explainMove({
+    fenBefore: fen,
+    move,
+    report: { class: moveClass, loss: 0.4, best },
+    evalBefore: before,
+    evalAfter: after,
+  });
+  if (!explanation) throw new Error("no explanation");
+  return { explanation, text: describeMove(fen, explanation) };
+}
+
+describe("exchangeValue", () => {
+  it("counts an undefended piece at full value", () => {
+    expect(exchangeValue("4k3/8/8/3p4/4N3/8/8/4K3 b - - 0 1", "e4")).toBe(3);
+  });
+  it("subtracts what the recapture costs", () => {
+    // pawn takes knight (3), pawn takes back (1)
+    expect(exchangeValue("4k3/8/8/3p4/4N3/3P4/8/4K3 b - - 0 1", "e4")).toBe(2);
+  });
+  it("is zero when capturing would lose material", () => {
+    // queen takes a pawn that is defended by a pawn
+    expect(exchangeValue("4k3/8/3p4/4p3/8/8/4Q3/4K3 w - - 0 1", "e5")).toBe(0);
+  });
+});
+
+describe("threatValue and passTurn", () => {
+  const fen = "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1";
+  it("asks what the side not on move could win", () => {
+    expect(threatValue(fen, "e4", "black")).toBe(3);
+    expect(threatValue(fen, "d5", "white")).toBe(0);
+  });
+  it("refuses to pass when in check", () => {
+    expect(passTurn("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1")).toBeNull();
+  });
+});
+
+describe("playLine and cancelTrades", () => {
+  it("counts captures for the side that moves first", () => {
+    const line = playLine("4k3/8/8/3p4/4N3/3P4/8/4K3 b - - 0 1", ["d5e4", "d3e4"]);
+    expect(line.sans).toEqual(["dxe4", "dxe4"]);
+    expect(line.net).toBe(2);
+    expect(line.lost).toEqual({ white: ["n"], black: ["p"] });
+  });
+  it("removes even trades", () => {
+    expect(cancelTrades(["n", "p"], ["b"])).toEqual({ lost: ["p"], won: [] });
+  });
+});
+
+describe("phasesOf", () => {
+  it("starts in the opening and never goes back", () => {
+    const endgame = "4k3/8/8/8/8/8/4P3/4K2R w - - 0 40";
+    expect(phasesOf([START_FEN, endgame, START_FEN])).toEqual(["opening", "endgame", "endgame"]);
+  });
+  it("calls a developed position with many pieces the middlegame", () => {
+    const fen = "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPP2PPP/R2Q1RK1 w - - 0 8";
+    expect(phasesOf([fen])).toEqual(["middlegame"]);
+  });
+});
+
+describe("explainMove", () => {
+  it("sees a piece moved to a square where it is simply taken", () => {
+    const { explanation, text } = explain(
+      "4k3/8/8/3p4/8/8/3N4/4K3 w - - 0 1", "d2", "e4", "blunder", "d2f3",
+      cp(300, "d2f3"), cp(-100, "d5e4"),
+    );
+    expect(explanation.problem).toEqual({
+      tag: "hanging-piece", piece: "n", square: "e4", how: "moved-undefended",
+    });
+    expect(explanation.consequence?.lost).toEqual(["n"]);
+    expect(text.happened.join(" ")).toContain("can simply be taken");
+    expect(text.principle).not.toBeNull();
+    expect(text.question).not.toBeNull();
+    expect(text.better[0]).toBe("Nf3 was better.");
+  });
+
+  it("sees an attacked piece that was left where it was", () => {
+    const { explanation } = explain(
+      "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", "e1", "d1", "blunder", "e4c3",
+      cp(300, "e4c3"), cp(-100, "d5e4"),
+    );
+    expect(explanation.problem).toEqual({ tag: "missed-threat", piece: "n", square: "e4" });
+  });
+
+  it("sees a defender walking away", () => {
+    const { explanation } = explain(
+      "4r1k1/8/8/8/4N3/3P4/8/6K1 w - - 0 1", "d3", "d4", "blunder", "g1f2",
+      cp(-200, "g1f2"), cp(-500, "e8e4"),
+    );
+    expect(explanation.problem).toEqual({
+      tag: "hanging-piece", piece: "n", square: "e4", how: "unguarded",
+    });
+  });
+
+  it("sees a capture on a square that is defended as often as attacked", () => {
+    const { explanation, text } = explain(
+      "4k3/8/3p4/4p3/8/8/4Q3/4K3 w - - 0 1", "e2", "e5", "blunder", "e2e4",
+      cp(700, "e2e4"), cp(-100, "d6e5"),
+    );
+    expect(explanation.problem).toMatchObject({
+      tag: "count-attackers", gave: "q", got: "p", attackers: 1, defenders: 1,
+    });
+    expect(text.happened.join(" ")).toContain("has given up a queen for a pawn");
+  });
+
+  it("sees a free piece that was not taken", () => {
+    const { explanation, text } = explain(
+      "r3k3/8/8/8/8/8/6B1/4K3 w - - 0 1", "e1", "d1", "mistake", "g2a8",
+      cp(0, "g2a8"), cp(-200, "a8a2"),
+    );
+    expect(explanation.problem).toEqual({ tag: "missed-capture", piece: "r", square: "a8" });
+    expect(text.better).toContain("It takes the rook on a8.");
+  });
+
+  it("sees a missed checkmate", () => {
+    const { explanation, text } = explain(
+      "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "g1", "f1", "mistake", "a1a8",
+      mate(1, "a1a8"), cp(500, "g8f8"),
+    );
+    expect(explanation.problem).toEqual({ tag: "missed-mate", moves: 1 });
+    expect(text.better).toContain("It leads to checkmate in 1.");
+  });
+
+  it("sees a move that allows checkmate", () => {
+    const { explanation } = explain(
+      "r5k1/8/8/8/8/8/5PPP/1R4K1 w - - 0 1", "b1", "b7", "blunder", "g2g3",
+      cp(0, "g2g3"), mate(-1, "a8a1"),
+    );
+    expect(explanation.problem).toEqual({ tag: "allowed-mate", moves: 1 });
+  });
+
+  it("describes a good move: what it defends", () => {
+    const { explanation, text } = explain(
+      "4r1k1/8/8/8/4N3/8/3P4/6K1 w - - 0 1", "d2", "d3", "best", "d2d3",
+      cp(-200, "d2d3"), cp(-200, "g8g7"),
+    );
+    expect(explanation.problem).toBeNull();
+    expect(explanation.facts).toContainEqual({ kind: "defends", piece: "n", square: "e4" });
+    expect(text.principle).toBeNull();
+    expect(text.better).toEqual([]);
+  });
+
+  it("describes a good move: what it threatens", () => {
+    const { explanation } = explain(
+      "r3k3/8/8/8/8/8/8/4KB2 w - - 0 1", "f1", "g2", "good", "f1g2",
+      cp(0, "f1g2"), cp(0, "a8a1"),
+    );
+    expect(explanation.facts).toContainEqual({ kind: "threatens", piece: "r", square: "a8" });
+  });
+
+  it("describes an attack on a defended equal piece as an offer to trade", () => {
+    const { explanation, text } = explain(
+      "rnbqkbnr/ppp2ppp/4p3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3", "f8", "d6", "good", "c7c5",
+      cp(10, "c7c5"), cp(20, "f4d6"),
+    );
+    expect(explanation.facts).toEqual([
+      { kind: "attacks", piece: "b", square: "f4", with: "b", trade: true },
+    ]);
+    expect(text.happened).toEqual(["Attacks the bishop on f4 and offers to trade bishops."]);
+  });
+
+  it("describes a bishop attacking a defended knight and a defended pawn", () => {
+    const knight = explain(
+      "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "f1", "b5", "best", "f1b5",
+      cp(20, "f1b5"), cp(20, "a7a6"),
+    );
+    expect(knight.text.happened).toEqual([
+      "Attacks the knight on c6 and offers to trade the bishop for it.",
+    ]);
+    const pawn = explain(
+      "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3", "f1", "c4", "best", "f1c4",
+      cp(20, "f1c4"), cp(20, "g8f6"),
+    );
+    expect(pawn.text.happened).toEqual(["Attacks the pawn on f7, which is defended."]);
+  });
+
+  it("calls a move quiet only when it attacks nothing", () => {
+    const { text } = explain(START_FEN, "d2", "d4", "best", "d2d4", cp(20, "d2d4"), cp(20, "d7d5"));
+    expect(text.happened).toEqual(["A quiet move."]);
+  });
+
+  it("does not invent a reason for a weak move it cannot explain", () => {
+    const { explanation, text } = explain(
+      "4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1", "a2", "a3", "inaccuracy", "e2e4",
+      cp(30, "e2e4", "e7e5"), cp(-20, "e7e5", "e2e4"),
+    );
+    expect(explanation.problem).toBeNull();
+    expect(text.happened.join(" ")).toContain("no simple reason");
+  });
+});
+
+describe("listPieces", () => {
+  it("writes pieces as words", () => {
+    expect(listPieces(["n"])).toBe("a knight");
+    expect(listPieces(["n", "p", "p"])).toBe("a knight and two pawns");
+  });
+});
+
+describe("moves in plain words", () => {
+  it("says quiet moves, captures and checks", () => {
+    expect(moveWords(START_FEN, "e4")).toBe("pawn to e4");
+    expect(moveWords(START_FEN, "Nf3")).toBe("knight to f3");
+    const queenHangs = "rnbqkbnr/ppp2ppp/3bp3/3p2B1/3P4/4P3/PPP2PPP/RN1QKBNR w KQkq - 2 5";
+    expect(moveWords(queenHangs, "Bxd8")).toBe("bishop takes queen on d8");
+    expect(moveWords("4k3/8/8/8/8/8/8/4KQ2 w - - 0 1", "Qb5+")).toBe("queen to b5, check");
+  });
+
+  it("says castling, promotion and checkmate", () => {
+    const castle = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
+    expect(moveWords(castle, "O-O")).toBe("castles kingside");
+    expect(moveWords(castle, "O-O-O")).toBe("castles queenside");
+    expect(moveWords("8/4P3/8/8/8/k7/8/4K3 w - - 0 1", "e8=Q")).toBe(
+      "pawn to e8, promoting to a queen",
+    );
+    expect(moveWords("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", "Ra8#")).toBe("rook to a8, checkmate");
+  });
+
+  it("says which piece moved when two of a kind could", () => {
+    expect(moveWords("4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1", "Nbd2")).toBe("knight from b1 to d2");
+  });
+
+  it("names the side before each move of a line", () => {
+    const queenHangs = "rnbqkbnr/ppp2ppp/3bp3/3p2B1/3P4/4P3/PPP2PPP/RN1QKBNR b KQkq - 2 4";
+    expect(lineWords(queenHangs, ["h6", "Bxd8", "Kxd8"])).toBe(
+      "4… Black: pawn to h6; 5. White: bishop takes queen on d8; 5… Black: king takes bishop on d8",
+    );
+  });
+
+  it("writes a whole explanation in words when asked", () => {
+    const fen = "rnbqkbnr/ppp2ppp/3bp3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 1 4";
+    const move = playMove(fen, "f4", "g5")!;
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: "blunder", loss: 0.5, best: "f4d6" },
+      evalBefore: cp(20, "f4d6", "c7d6"),
+      evalAfter: cp(-600, "d8g5", "c2c4"),
+    })!;
+    const text = describeMove(fen, explanation, "words");
+    expect(text.happened).toContain("White has lost a bishop. The moves: 4. White: bishop to g5; 4… Black: queen takes bishop on g5.");
+    expect(text.better[0]).toBe("Bishop takes bishop on d6 was better.");
+  });
+});

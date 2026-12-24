@@ -35,7 +35,11 @@
   Thay đổi lược đồ viết thành file SQL trong db/migrations, chạy bằng
   `npm run db:migrate`.
 - LLM: Claude Haiku 5.5 (model id claude-haiku-5-5).
-- Sách nền: bộ Learning Chess Step 1-6 làm khung cho exercise-specs.md.
+- Sách nền (chốt 24/12/2026): Learning Chess Step 1-6 (sách bài tập) làm khung
+  chủ đề và thứ tự; Silman's Complete Endgame Course làm khung tàn cuộc theo
+  elo; Bobby Fischer Teaches Chess cho chiếu hết và cách dạy từng bước nhỏ.
+  Kết quả đọc nằm ở content/exercise-specs.md và
+  content/explanation-principles.md. Bộ Steps gần như không dạy khai cuộc.
 - Thư mục sách tên thật là "Sách/"; .gitignore ghi cả "Sách/" và "sach/".
 - Thiết kế dữ liệu có sẵn vai trò "coach" và trường "assigned_by" cho bài tập,
   dù giai đoạn này chưa dùng.
@@ -47,7 +51,9 @@
   chess.com / Lichess qua API công khai.
 - M4. Stockfish chấm từng nước, biểu đồ thế trận, phân loại nước đi theo mức
   tụt xác suất thắng.
-- M5. Chọn 3-6 nước then chốt mỗi ván, sinh lời giải thích, lưu cache.
+- M5. Giải thích cho MỌI nước khi người chơi chọn nước đó (chốt 24/12/2026,
+  thay cho "3-6 nước then chốt"), chia theo khai cuộc, trung cuộc, tàn cuộc;
+  mỗi lỗi gắn một tag trong content/explanation-principles.md.
 - M6. Chơi với máy, nhiều mức từ thấp đến cao, xong ván thì review ngay.
 - M7. Lộ trình nhập môn ngắn cho người mới (nội dung trong content/).
 - Chưa làm: thanh toán, app mobile. Đấu online với người (ghép trận) để
