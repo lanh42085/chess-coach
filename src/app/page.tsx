@@ -1,38 +1,25 @@
-import Link from "next/link";
+import { OptionCard } from "@/components/OptionCard";
 import { strings } from "@/lib/strings";
 
-// The two paths a visitor can take from the first screen.
-const paths = [
-  { href: "/learn", icon: "♙", ...strings.home.beginner },
-  { href: "/import", icon: "♞", ...strings.home.experienced },
-];
+const s = strings.home;
 
+// First screen: play at the top, the two coaching paths underneath.
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-10 px-6 py-16">
-      <header className="text-center">
-        <p className="text-sm font-medium uppercase tracking-widest text-accent">
-          {strings.appName}
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">
-          {strings.home.question}
-        </h1>
-      </header>
+    <main className="flex flex-1 flex-col items-center gap-10 px-6 py-12">
+      <div className="flex w-full max-w-2xl flex-col gap-10">
+        <OptionCard icon="♔" href="/play" {...s.play} />
 
-      <div className="grid w-full max-w-2xl grid-cols-2 gap-6">
-        {paths.map((path) => (
-          <Link
-            key={path.href}
-            href={path.href}
-            className="rounded-xl border border-line bg-surface p-6 transition hover:border-accent hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <span aria-hidden className="text-4xl">
-              {path.icon}
-            </span>
-            <h2 className="mt-4 text-xl font-semibold">{path.title}</h2>
-            <p className="mt-2 text-muted">{path.description}</p>
-          </Link>
-        ))}
+        <section className="flex flex-col gap-4">
+          <header>
+            <h1 className="text-2xl font-semibold tracking-tight">{s.coachHeading}</h1>
+            <p className="mt-1 text-muted">{s.coachIntro}</p>
+          </header>
+          <div className="grid grid-cols-2 gap-6">
+            <OptionCard icon="♙" href="/learn" {...s.beginner} />
+            <OptionCard icon="♞" href="/coach" {...s.experienced} />
+          </div>
+        </section>
       </div>
     </main>
   );

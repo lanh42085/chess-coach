@@ -3,8 +3,15 @@
 export const strings = {
   appName: "Chess Coach",
   tagline: "Your personal chess coach",
+  comingSoon: "Coming soon",
   home: {
-    question: "Have you played chess before?",
+    play: {
+      title: "Play chess",
+      description: "Play a game against a person or the computer.",
+      points: ["Play a person", "Play the computer, from easy to strong"],
+    },
+    coachHeading: "Chess coach",
+    coachIntro: "You learn here.",
     beginner: {
       title: "I'm new to chess",
       description: "Learn the rules and your first ideas, step by step.",
@@ -12,6 +19,35 @@ export const strings = {
     experienced: {
       title: "I already play",
       description: "Review your games and find out why your mistakes happen.",
+      points: ["Review your games", "Exercises made from your mistakes"],
+    },
+  },
+  play: {
+    title: "Play chess",
+    intro: "Choose how you want to play.",
+    person: {
+      title: "Play a person",
+      description: "Get matched with another player online.",
+    },
+    computer: {
+      title: "Play the computer",
+      description: "Pick a level, from beginner to strong, then review the game.",
+    },
+    freeBoard: {
+      title: "Free board",
+      description: "Move both sides yourself to try out ideas.",
+    },
+  },
+  coach: {
+    title: "Chess coach",
+    intro: "Find out why your mistakes happen, then train on them.",
+    review: {
+      title: "Review your games",
+      description: "Pick a game you played here, or import one from Chess.com, Lichess or PGN.",
+    },
+    exercises: {
+      title: "Exercises",
+      description: "Puzzles built from the mistakes in your own games.",
     },
   },
   learn: {

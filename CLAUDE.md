@@ -9,8 +9,11 @@
 - Chủ dự án làm một mình, mới học làm web, có nền Python và SQL.
 
 ## Quyết định đã chốt (không đề xuất lại)
-- Người dùng: cả người mới học lẫn người đã chơi. Màn hình đầu hỏi
-  "Bạn đã biết chơi chưa?" rồi rẽ hai lối.
+- Người dùng: cả người mới học lẫn người đã chơi. Màn hình đầu có 3 ô
+  (chốt 24/12/2026): ô "Play chess" ở trên (chơi với người, chơi với máy);
+  bên dưới là "Chess coach" gồm 2 ô: người mới (/learn) và người đã chơi
+  (/coach: review ván đã chơi ở đây hoặc import, và bài tập). Mục chưa làm
+  thì hiện nhãn "Coming soon".
 - Mã nguồn mở, giấy phép GPL-3.0, repo công khai trên GitHub.
 - Stack: Next.js (App Router) + TypeScript, chessground, chess.js,
   Stockfish bản WebAssembly chạy trong Web Worker, Neon (Postgres thuần,
@@ -45,9 +48,10 @@
 - M4. Stockfish chấm từng nước, biểu đồ thế trận, phân loại nước đi theo mức
   tụt xác suất thắng.
 - M5. Chọn 3-6 nước then chốt mỗi ván, sinh lời giải thích, lưu cache.
-- M6. Chơi với máy mức dễ, xong ván thì review ngay.
+- M6. Chơi với máy, nhiều mức từ thấp đến cao, xong ván thì review ngay.
 - M7. Lộ trình nhập môn ngắn cho người mới (nội dung trong content/).
-- Chưa làm: thanh toán, đấu online, app mobile.
+- Chưa làm: thanh toán, app mobile. Đấu online với người (ghép trận) để
+  giai đoạn 2; trang /play đã có ô giữ chỗ.
 
 ## Nguồn dữ liệu mở (kiểm tra tài liệu chính thức trước khi dùng)
 - Kho bài tập Lichess (database.lichess.org): thế cờ, lời giải, độ khó, chủ đề.
