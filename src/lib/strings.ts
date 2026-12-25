@@ -174,6 +174,10 @@ export const strings = {
       outOfCheck: { moves: "Moves the king out of check.", blocks: "Blocks the check." },
       sacrifice: "A sacrifice: the {piece} can be taken here.",
       mateThreat: "Threatens checkmate on the next move.",
+      kingCentre: "Brings the king towards the centre.",
+      passedPush: "Pushes the passed pawn.",
+      passedMade: "Makes a passed pawn: no enemy pawn can stop it.",
+      opposition: "Takes the opposition: their king has to give way.",
       mateShapes: {
         "lure-defender":
           "A sacrifice that pulls away the {piece} that was stopping the mate: checkmate follows.",
@@ -210,6 +214,23 @@ export const strings = {
       "answer-threat":
         "The {piece} on {square} was under attack. This answers by {played}; {best} was the better way.",
       temptation: "This looks active, but {san} is a strong answer.",
+      "king-before-pawn":
+        "The pawn goes ahead of its king. The king has to lead the way, and the engine moves it first.",
+      "key-squares":
+        "The king could reach {square}, a key square: with the king there, the pawn cannot be stopped.",
+      opposition:
+        "The engine's king move takes the opposition, so their king has to give way. This move does not.",
+      squareLeft: "The king steps out of the square of the pawn on {square} and can no longer catch it.",
+      squareUnused: "Their king is outside the square of the pawn on {square}: the pawn could simply run.",
+      rookPawnAttacker:
+        "Only a rook pawn is left now, and the corner in front of it is the easiest place to hold a draw.",
+      rookPawnDefender:
+        "Against a rook pawn the king belongs in the corner where it promotes; the engine's move heads there.",
+      passedPush: "The passed pawn on {square} could have advanced safely.",
+      passedBlock:
+        "The engine puts a piece in front of the passed pawn on {square}: a passed pawn has to be stopped.",
+      "passive-king":
+        "In the endgame the king is a fighting piece: the engine brings it out, and here it stays at home.",
       "stalemate-aware":
         "This is stalemate: their king is not in check but has no legal move, so a won game ends in a draw.",
       insufficientAllowed:
@@ -440,6 +461,34 @@ export const strings = {
       temptation: {
         principle: "Do not trust the first move that looks good: try the opponent's strongest reply.",
         question: "What is their strongest answer?",
+      },
+      "king-before-pawn": {
+        principle: "The king goes first and the pawn follows.",
+        question: "Is my king in front of the pawn yet?",
+      },
+      "key-squares": {
+        principle: "When the king reaches a key square of its pawn, the pawn promotes.",
+        question: "Which square does my king need to reach?",
+      },
+      opposition: {
+        principle: "When the kings face each other, the side that does not have to move has the advantage.",
+        question: "After this move, who has to give way?",
+      },
+      "pawn-square": {
+        principle: "No need to count moves: see whether the king is inside the square of the pawn.",
+        question: "Can their king catch this pawn?",
+      },
+      "rook-pawn-draw": {
+        principle: "A rook pawn is the easiest pawn to draw against: the defender runs to its corner.",
+        question: "With only a rook pawn left, can this still be won?",
+      },
+      "passed-pawn": {
+        principle: "A passed pawn must be pushed, and the enemy's passed pawn must be blocked.",
+        question: "Which passed pawn on the board is the most dangerous?",
+      },
+      "passive-king": {
+        principle: "In the endgame the king is a fighting piece and belongs in the middle of the board.",
+        question: "Is my king only watching?",
       },
       "stalemate-aware": {
         principle: "When their king is almost out of squares, check that it still has a move.",

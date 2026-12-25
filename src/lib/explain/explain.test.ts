@@ -8,6 +8,7 @@ import { describeMove, listPieces } from "./describe";
 import { canMate } from "./endgame";
 import { explainMove } from "./explainMove";
 import { minorsAtHome, minorsOut } from "./opening";
+import { catches, inOpposition, isPassed, keySquares } from "./pawnEndings";
 import { phasesOf, type Phase } from "./phase";
 import { lineWords, moveWords } from "./words";
 import { inTablebase, menOf, parseTablebase, type Tablebase, type Wdl } from "@/lib/tablebase";
@@ -1027,5 +1028,155 @@ describe("endgame", () => {
       table("win", { a1a2: "win", a1a4: "win" }, { "": 23, a1a2: 31, a1a4: 23 }),
     );
     expect(fast.text.tag).toBeNull();
+  });
+});
+
+describe("king and pawn endings", () => {
+  const ending = (
+    fen: string,
+    from: string,
+    to: string,
+    best: string,
+    options: { phase?: Phase; tablebase?: Tablebase; moveClass?: MoveClass; reply?: string } = {},
+  ) => {
+    const move = playMove(fen, from, to);
+    if (!move) throw new Error("illegal test move");
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: options.moveClass ?? "mistake", loss: 0.25, best },
+      evalBefore: cp(0, best),
+      evalAfter: options.reply ? cp(0, options.reply) : cp(0),
+      phase: options.phase ?? "endgame",
+      tablebase: options.tablebase,
+    });
+    if (!explanation) throw new Error("no explanation");
+    return describeMove(fen, explanation);
+  };
+
+  it("knows the square of the pawn", () => {
+    // Pawn on a5 needs three moves; the king must be within three of a8.
+    expect(catches("8/8/3k4/P7/8/8/8/7K w - - 0 1", "a5", "white")).toBe(true);
+    expect(catches("8/8/8/P4k2/8/8/8/7K w - - 0 1", "a5", "white")).toBe(false);
+    // With the move, the king may start one step further away.
+    expect(catches("8/8/8/P3k3/8/8/8/7K b - - 0 1", "a5", "white")).toBe(true);
+    // A pawn on its starting square takes two steps at once.
+    expect(catches("8/8/8/8/8/5k2/P7/7K w - - 0 1", "a2", "white")).toBe(true);
+    expect(catches("8/8/8/8/8/6k1/P7/7K w - - 0 1", "a2", "white")).toBe(false);
+  });
+
+  it("knows key squares, passed pawns and the opposition", () => {
+    expect(keySquares("e3", "white")).toEqual(["d5", "e5", "f5"]);
+    expect(keySquares("e5", "white")).toEqual(["d6", "e6", "f6", "d7", "e7", "f7"]);
+    expect(keySquares("d6", "black")).toEqual(["c4", "d4", "e4"]);
+    expect(keySquares("a4", "white")).toEqual([]);
+    expect(isPassed("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "e4", "white")).toBe(false);
+    expect(isPassed("4k3/8/8/8/4P3/3p4/8/4K3 w - - 0 1", "e4", "white")).toBe(true);
+    expect(inOpposition("8/8/8/4k3/8/4K3/8/8 w - - 0 1")).toBe(true);
+    expect(inOpposition("8/8/8/4k3/8/3K4/8/8 w - - 0 1")).toBe(false);
+  });
+
+  it("says the king must go before the pawn", () => {
+    const text = ending("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", "e2", "e4", "e1d2");
+    expect(text.tag).toBe("king-before-pawn");
+  });
+
+  it("names the key square the king could reach", () => {
+    const text = ending("4k3/8/8/8/3K4/4P3/8/8 w - - 0 1", "d4", "c4", "d4e5");
+    expect(text.tag).toBe("key-squares");
+    expect(text.happened).toContain(
+      "The king could reach e5, a key square: with the king there, the pawn cannot be stopped.",
+    );
+  });
+
+  it("names the opposition, and praises taking it", () => {
+    const fen = "8/8/8/4k3/8/3K4/4P3/8 w - - 0 1";
+    expect(ending(fen, "e2", "e4", "d3e3").tag).toBe("opposition");
+    const good = ending(fen, "d3", "e3", "d3e3", { moveClass: "best" });
+    expect(good.tag).toBeNull();
+    expect(good.happened).toEqual(["Takes the opposition: their king has to give way."]);
+  });
+
+  it("names a king that leaves the square of the pawn, and a pawn that could run", () => {
+    const left = ending("8/8/8/P3k3/8/8/8/7K b - - 0 1", "e5", "f5", "e5d6");
+    expect(left.tag).toBe("pawn-square");
+    expect(left.happened).toContain(
+      "The king steps out of the square of the pawn on a5 and can no longer catch it.",
+    );
+    const unused = ending("8/8/8/P4k2/8/8/8/7K w - - 0 1", "h1", "g1", "a5a6");
+    expect(unused.tag).toBe("pawn-square");
+    expect(unused.happened).toContain(
+      "Their king is outside the square of the pawn on a5: the pawn could simply run.",
+    );
+  });
+
+  it("names a trade down to a rook pawn only when the tablebase confirms it", () => {
+    // Pawn takes pawn, king takes back: only the a-pawn is left.
+    const fen = "8/8/2k5/1p6/2P5/8/P7/3K4 w - - 0 1";
+    const draw: Tablebase = {
+      result: "win",
+      mateIn: null,
+      moves: { c4b5: { result: "draw", mateIn: null }, d1c2: { result: "win", mateIn: null } },
+    };
+    const confirmed = ending(fen, "c4", "b5", "d1c2", { tablebase: draw, reply: "c6b5" });
+    expect(confirmed.tag).toBe("rook-pawn-draw");
+    expect(ending(fen, "c4", "b5", "d1c2", { reply: "c6b5" }).tag).not.toBe("rook-pawn-draw");
+  });
+
+  it("says a passed pawn should be pushed, in any endgame", () => {
+    const fen = "4k3/7r/8/8/3P4/8/8/R3K3 w - - 0 1";
+    const text = ending(fen, "a1", "a2", "d4d5");
+    expect(text.tag).toBe("passed-pawn");
+    expect(text.happened).toContain("The passed pawn on d4 could have advanced safely.");
+    expect(ending(fen, "d4", "d5", "d4d5", { moveClass: "best" }).happened).toEqual([
+      "Pushes the passed pawn.",
+    ]);
+    // Not an endgame yet: no such remark.
+    expect(ending(fen, "a1", "a2", "d4d5", { phase: "middlegame" }).tag).toBeNull();
+  });
+
+  it("says the king should come out, and praises it when it does", () => {
+    const fen = "6k1/5ppp/8/8/8/8/r4PPP/1R4K1 w - - 0 1";
+    expect(ending(fen, "h2", "h3", "g1f1").tag).toBe("passive-king");
+    expect(ending(fen, "g1", "f1", "g1f1", { moveClass: "best" }).happened).toEqual([
+      "Brings the king towards the centre.",
+    ]);
+  });
+
+  it("starts the endgame sooner once the queens are off", () => {
+    // Two rooks and two minor pieces each: eight pieces, no queens.
+    const noQueens = "2r1r1k1/pp3ppp/2n1b3/8/8/2N1B3/PP3PPP/2R1R1K1 w - - 0 1";
+    expect(phasesOf([noQueens])).toEqual(["endgame"]);
+    const queens = "2rqr1k1/pp3ppp/2n5/8/8/2N5/PP3PPP/2RQR1K1 w - - 0 1";
+    expect(phasesOf([queens])).toEqual(["middlegame"]);
+  });
+});
+
+describe("the defender against a rook pawn", () => {
+  it("is told to head for the corner when the tablebase says the draw is gone", () => {
+    const fen = "8/8/4k3/1K6/P7/8/8/8 b - - 0 1";
+    const move = playMove(fen, "e6", "d5");
+    if (!move) throw new Error("illegal test move");
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: "blunder", loss: 0.5, best: "e6d7" },
+      evalBefore: cp(0, "e6d7"),
+      evalAfter: cp(900, "a4a5"),
+      phase: "endgame",
+      tablebase: {
+        result: "draw",
+        mateIn: null,
+        moves: { e6d5: { result: "loss", mateIn: null }, e6d7: { result: "draw", mateIn: null } },
+      },
+    });
+    if (!explanation) throw new Error("no explanation");
+    const text = describeMove(fen, explanation);
+    expect(text.tag).toBe("rook-pawn-draw");
+    // No praise for "taking the opposition" in front of the criticism.
+    expect(text.happened).toEqual([
+      "Against a rook pawn the king belongs in the corner where it promotes; the engine's move heads there.",
+      "The endgame tablebase is certain: this position was a draw and is now a loss.",
+    ]);
   });
 });

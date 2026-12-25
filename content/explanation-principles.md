@@ -168,6 +168,20 @@ vĩnh viễn, pát hay pháo đài; `basic-mates` chỉ tính hậu hoặc xe ch
 trơ trọi và chỉ nhắc khi chậm hơn từ 2 nước. Khi bảng tra nói kết quả không
 đổi thì nhãn "inaccuracy" của engine không được coi là lỗi.
 
+Từ M5d-2 có trong code (src/lib/explain/pawnEndings.ts): `king-before-pawn`,
+`key-squares`, `opposition`, `pawn-square`, `rook-pawn-draw`, `passed-pawn`,
+`passive-king`. Năm tag đầu chỉ xét khi trên bàn chỉ còn vua và tốt; hai tag
+sau xét ở mọi tàn cuộc. Quy tắc chỉ được nêu tên khi nước của engine làm
+đúng quy tắc đó còn nước đã đi thì không. Giới hạn: `opposition` chỉ nhận
+thế đối mặt gần (cách một ô trên cùng cột hoặc hàng), chưa có đối mặt xa và
+đối mặt chéo; `key-squares` và `king-before-pawn` chỉ tính cho một tốt chống
+vua trơ trọi; `pawn-square` chỉ đếm vua và tốt, không tính quân cản đường;
+`rook-pawn-draw` chỉ nêu khi bảng tra xác nhận kết quả đổi. Nước không phải
+lỗi được khen bằng ba câu: đưa vua ra giữa, đẩy hoặc tạo tốt thông, chiếm
+thế đối mặt. Ngưỡng tàn cuộc: còn từ 6 quân (không tính vua, tốt) trở xuống,
+hoặc đã hết hậu và còn từ 8 quân trở xuống. Trong tàn cuộc không còn chê
+đẩy tốt trước mặt vua (`king-shield-pawn`).
+
 Phạm vi giai đoạn: khi lượng quân nặng nhẹ còn ít (ngưỡng cụ thể chốt ở phần
 code). Khi còn từ 7 quân trở xuống, kết quả thắng hay hòa lấy từ bảng tra
 Syzygy nên lời giải thích nói được chính xác "trước nước này là hòa, sau nước

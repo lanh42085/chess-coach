@@ -138,6 +138,14 @@ function factText(fact: Fact): string {
       return fill(s.facts.intermezzo, { square: fact.square });
     case "luft":
       return s.facts.luft;
+    case "king-centre":
+      return s.facts.kingCentre;
+    case "passed-push":
+      return s.facts.passedPush;
+    case "passed-made":
+      return s.facts.passedMade;
+    case "opposition":
+      return s.facts.opposition;
     case "out-of-check":
       return s.facts.outOfCheck[fact.how];
     case "sacrifice":
@@ -242,7 +250,22 @@ function problemText(problem: Problem, style: MoveStyle): string {
     case "draw-resource":
       return fill(s.problems[problem.tag], { san: showMove(problem.fen, problem.san, style) });
     case "stalemate-aware":
+    case "king-before-pawn":
+    case "opposition":
+    case "passive-king":
       return s.problems[problem.tag];
+    case "key-squares":
+      return fill(s.problems[problem.tag], { square: problem.square });
+    case "pawn-square":
+      return fill(s.problems[problem.side === "left" ? "squareLeft" : "squareUnused"], {
+        square: problem.square,
+      });
+    case "rook-pawn-draw":
+      return s.problems[problem.side === "attacker" ? "rookPawnAttacker" : "rookPawnDefender"];
+    case "passed-pawn":
+      return fill(s.problems[problem.side === "push" ? "passedPush" : "passedBlock"], {
+        square: problem.square,
+      });
     case "insufficient-material":
       return s.problems[problem.side === "allowed" ? "insufficientAllowed" : "insufficientMissed"];
     case "liquidation":

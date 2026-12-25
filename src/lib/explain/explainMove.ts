@@ -47,6 +47,12 @@ import {
   verdictOf,
   type Verdict,
 } from "./endgame";
+import {
+  endgameFacts,
+  pawnEndingProblem,
+  type EndgameFact,
+  type PawnEndingProblem,
+} from "./pawnEndings";
 import type { Phase } from "./phase";
 import {
   lineShape,
@@ -73,6 +79,13 @@ import { tacticsOf, targetSquares } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
+  | "king-before-pawn"
+  | "key-squares"
+  | "opposition"
+  | "pawn-square"
+  | "rook-pawn-draw"
+  | "passed-pawn"
+  | "passive-king"
   | "stalemate-aware"
   | "insufficient-material"
   | "liquidation"
@@ -131,6 +144,7 @@ export type Fact =
   | { kind: "open-file"; file: string }
   | { kind: "seventh" }
   | { kind: "outpost"; square: string }
+  | EndgameFact
   | OpeningFact;
 
 export type Problem =
@@ -183,6 +197,7 @@ export type Problem =
   | { tag: "answer-threat"; piece: PieceType; square: string; played: Way; best: Way }
   /** An active-looking move that `san` refutes. */
   | { tag: "temptation"; san: string; fen: string }
+  | PawnEndingProblem
   /** A winning position ended in stalemate. */
   | { tag: "stalemate-aware" }
   /** allowed: the last pawn goes and the win with it; missed: could have taken theirs. */
@@ -244,6 +259,16 @@ export interface ExplainInput {
   tablebase?: Tablebase | null;
 }
 
+/** The rules of king and pawn endings. */
+const PAWN_TAGS = new Set<string>([
+  "king-before-pawn",
+  "key-squares",
+  "opposition",
+  "pawn-square",
+  "rook-pawn-draw",
+  "passed-pawn",
+  "passive-king",
+]);
 /** Checkmates say more than any endgame remark. */
 const MATE_TAGS = new Set<string>([
   "allowed-mate",
@@ -595,6 +620,8 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   if (playedFile) facts.push({ kind: "open-file", file: playedFile });
   if (!mated && rookToSeventh(played)) facts.push({ kind: "seventh" });
   if (playedPost) facts.push({ kind: "outpost", square: playedPost });
+  // Praise for a good habit would sit oddly in front of a criticism.
+  if (!weak) facts.push(...endgameFacts(played, mover, input.phase));
   const ownShape = !mated && playedOutcome.net > 0 ? lineShape(fenBefore, [playedUci, ...replyLine]) : null;
   if (ownShape && tactics.length === 0) {
     // "Takes the guard of the pawn" already says the pawn is now in danger.
@@ -691,7 +718,8 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       };
     }
   }
-  if (weak && !problem && isShieldPawn(played) && !madeLuft) {
+  // In the endgame the king is meant to leave its pawn wall.
+  if (weak && !problem && isShieldPawn(played) && !madeLuft && input.phase !== "endgame") {
     problem = { tag: "king-shield-pawn" };
   }
   // The queen runs off after a pawn while the other pieces wait at home.
@@ -721,6 +749,10 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   );
   if (weak && !problem && worse && reply && active) {
     problem = { tag: "temptation", san: reply.san, fen: move.fen };
+  }
+  // The rules of king and pawn endings, when the engine's move follows one.
+  if (weak && !problem && best) {
+    problem = pawnEndingProblem({ played, best, reply, mover, phase: input.phase, verdict });
   }
   // Strategy comes last: only for a weak move that loses nothing concrete.
   if (weak && !problem && !worse && best) {
@@ -773,7 +805,12 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   };
   const endgame = endgameProblem();
   // A stalemate is on the board; a missed mate is only what might have been.
-  if (endgame && (stalemated || !(problem && MATE_TAGS.has(problem.tag)))) problem = endgame;
+  // "It could be held" or "this trade changes the result" says less than
+  // the rule that explains why.
+  const general = endgame?.tag === "draw-resource" || endgame?.tag === "liquidation";
+  const named =
+    problem !== null && (MATE_TAGS.has(problem.tag) || (general && PAWN_TAGS.has(problem.tag)));
+  if (endgame && (stalemated || !named)) problem = endgame;
 
   let better: MoveExplanation["better"] = null;
   if (best) {
