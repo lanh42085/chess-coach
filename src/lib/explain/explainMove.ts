@@ -21,6 +21,8 @@ import {
   type PieceAt,
   type PieceType,
 } from "./board";
+import { openingFacts, openingProblem, type OpeningFact, type OpeningProblem } from "./opening";
+import type { Phase } from "./phase";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
@@ -30,7 +32,8 @@ export type LessonTag =
   | "bad-trade"
   | "missed-capture"
   | "missed-mate"
-  | "allowed-mate";
+  | "allowed-mate"
+  | OpeningProblem["tag"];
 
 /** Something the move does, good or neutral. */
 export type Fact =
@@ -41,7 +44,8 @@ export type Fact =
   | { kind: "defends"; piece: PieceType; square: string }
   | { kind: "threatens"; piece: PieceType; square: string }
   /** The moved piece now attacks a piece that taking would not win. */
-  | { kind: "attacks"; piece: PieceType; square: string; with: PieceType; trade: boolean };
+  | { kind: "attacks"; piece: PieceType; square: string; with: PieceType; trade: boolean }
+  | OpeningFact;
 
 export type Problem =
   | {
@@ -61,7 +65,8 @@ export type Problem =
       defenders: number;
     }
   | { tag: "missed-capture"; piece: PieceType; square: string }
-  | { tag: "missed-mate" | "allowed-mate"; moves: number };
+  | { tag: "missed-mate" | "allowed-mate"; moves: number }
+  | OpeningProblem;
 
 /** What a line of play does to the material of the side that just moved. */
 export interface Outcome {
@@ -98,6 +103,10 @@ export interface ExplainInput {
   report: MoveReport;
   evalBefore: PositionEval;
   evalAfter: PositionEval;
+  /** The moves of the game before this one, oldest first. */
+  history?: readonly PlayedMove[];
+  /** The phase of the game at this move; opening remarks need it. */
+  phase?: Phase;
 }
 
 const WEAK = new Set(["inaccuracy", "mistake", "blunder"]);
@@ -244,19 +253,26 @@ function findProblem(input: ExplainInput, played: Move, mover: Color): Problem |
   const reply = replyUci ? replay(move.fen, replyUci) : null;
   if (reply?.captured && exchangeValue(move.fen, reply.to) > 0) {
     const square = reply.to;
-    if (square === move.to) {
-      if (played.captured) {
-        const attackers = countAttackers(fenBefore, square, mover);
-        const defenders = countAttackers(fenBefore, square, opponent);
-        return {
-          tag: attackers <= defenders ? "count-attackers" : "bad-trade",
-          gave: played.promotion ?? played.piece,
-          got: played.captured,
-          square,
-          attackers,
-          defenders,
-        };
-      }
+    // Taking back after our capture is only a loss when the whole trade
+    // costs more than the capture won.
+    const evenTrade =
+      square === move.to &&
+      played.captured !== undefined &&
+      exchangeValue(move.fen, square) <= VALUES[played.captured];
+    if (evenTrade) {
+      // An even or winning trade: not the reason the move is weak.
+    } else if (square === move.to && played.captured) {
+      const attackers = countAttackers(fenBefore, square, mover);
+      const defenders = countAttackers(fenBefore, square, opponent);
+      return {
+        tag: attackers <= defenders ? "count-attackers" : "bad-trade",
+        gave: played.promotion ?? played.piece,
+        got: played.captured,
+        square,
+        attackers,
+        defenders,
+      };
+    } else if (square === move.to) {
       const guarded = countAttackers(move.fen, square, mover) > 0;
       return {
         tag: "hanging-piece",
@@ -264,16 +280,16 @@ function findProblem(input: ExplainInput, played: Move, mover: Color): Problem |
         square,
         how: guarded ? "moved-cheaper" : "moved-undefended",
       };
-    }
-    if (threatValue(fenBefore, square, opponent) > 0) {
+    } else if (threatValue(fenBefore, square, opponent) > 0) {
       return { tag: "missed-threat", piece: reply.captured, square };
+    } else {
+      return {
+        tag: "hanging-piece",
+        piece: reply.captured,
+        square,
+        how: attacks(fenBefore, move.from, square, mover) ? "unguarded" : "exposed",
+      };
     }
-    return {
-      tag: "hanging-piece",
-      piece: reply.captured,
-      square,
-      how: attacks(fenBefore, move.from, square, mover) ? "unguarded" : "exposed",
-    };
   }
 
   // The engine's move was a capture that simply wins material.
@@ -293,8 +309,28 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   if (!played) return null;
 
   const facts = findFacts(input, played, mover);
+  const inOpening = input.phase === "opening";
+  const forOpening = openingFacts(fenBefore, move, played, mover);
+  // Castling is worth a word in any phase; the rest only in the opening.
+  if (!played.san.endsWith("#")) {
+    facts.push(...forOpening.filter((fact) => inOpening || fact.kind === "castles"));
+  }
   const weak = WEAK.has(report.class);
-  const problem = weak ? findProblem(input, played, mover) : null;
+  // Losing material comes first; an opening rule is named only when nothing
+  // more concrete explains the weak move.
+  const problem: Problem | null = weak
+    ? (findProblem(input, played, mover) ??
+      (input.phase && input.phase !== "endgame"
+        ? openingProblem({
+            fenBefore,
+            move,
+            played,
+            mover,
+            history: input.history ?? [],
+            inOpening,
+          })
+        : null))
+    : null;
 
   const bestLine = evalBefore.lines[0]?.pv ?? [];
   const bestOutcome = outcomeOf(fenBefore, bestLine, mover);

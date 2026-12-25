@@ -40,6 +40,11 @@ export function listPieces(pieces: readonly PieceType[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** 0 -> "no", 1 -> "one", ... for counting pieces in a sentence. */
+function countWord(count: number): string {
+  return ["no", "one", "two", "three", "four"][count] ?? String(count);
+}
+
 function factText(fact: Fact): string {
   switch (fact.kind) {
     case "mate":
@@ -66,6 +71,14 @@ function factText(fact: Fact): string {
       if (!fact.trade) return fill(s.facts.attacksDefended, values);
       return fill(fact.piece === fact.with ? s.facts.tradeSame : s.facts.tradeOther, values);
     }
+    case "castles":
+      return s.facts.castles;
+    case "develops":
+      return fill(s.facts.develops, { piece: s.pieces[fact.piece] });
+    case "centre":
+      return s.facts.centre;
+    case "opens":
+      return fill(s.facts.opens, { piece: s.pieces[fact.piece] });
   }
 }
 
@@ -94,6 +107,22 @@ function problemText(problem: Problem): string {
     case "missed-mate":
     case "allowed-mate":
       return fill(s.problems[problem.tag], { moves: problem.moves });
+    case "lost-castling":
+    case "late-castling":
+    case "opening-center":
+      return s.problems[problem.tag];
+    case "early-queen":
+      return fill(s.problems[problem.tag], { home: countWord(problem.home) });
+    case "same-piece-twice":
+      return fill(s.problems[problem.tag], {
+        piece: s.pieces[problem.piece],
+        home: countWord(problem.home),
+      });
+    case "opening-development":
+      return fill(s.problems[problem.tag], {
+        mine: countWord(problem.mine),
+        theirs: countWord(problem.theirs),
+      });
   }
 }
 

@@ -169,6 +169,10 @@ export const strings = {
       tradeSame: "Attacks the {piece} on {square} and offers to trade {plural}.",
       tradeOther: "Attacks the {piece} on {square} and offers to trade the {with} for it.",
       attacksDefended: "Attacks the {piece} on {square}, which is defended.",
+      castles: "Castles: the king is safer and the rook comes into play.",
+      develops: "Brings the {piece} into the game.",
+      centre: "Puts a pawn in the centre.",
+      opens: "Opens a line for the {piece}.",
       quiet: "A quiet move.",
     },
     problems: {
@@ -184,6 +188,15 @@ export const strings = {
       "missed-capture": "The {piece} on {square} could have been won.",
       "missed-mate": "There was a checkmate in {moves}.",
       "allowed-mate": "This allows checkmate in {moves}.",
+      "lost-castling": "After this move the king can no longer castle.",
+      "late-castling":
+        "The king is still in the middle with a centre file open, and castling was possible.",
+      "early-queen": "The queen comes out while {home} knights and bishops are still at home.",
+      "same-piece-twice":
+        "The {piece} moves a second time while {home} knights and bishops have not moved yet.",
+      "opening-development":
+        "This side has {mine} knights and bishops out, the opponent has {theirs}, and this move does not bring out another.",
+      "opening-center": "This side has no pawn in the centre, and this move does nothing about it.",
     },
     consequence: {
       lost: "After {line}, {side} has lost {lost}.",
@@ -245,6 +258,30 @@ export const strings = {
       "allowed-mate": {
         principle: "Check your own king before you do anything else.",
         question: "After this move, is my king still safe?",
+      },
+      "lost-castling": {
+        principle: "Keep the right to castle until you use it.",
+        question: "Does this move stop me from castling?",
+      },
+      "late-castling": {
+        principle: "Get the king to safety before the centre opens.",
+        question: "Is my king safe yet?",
+      },
+      "early-queen": {
+        principle: "Bring out the knights and bishops first: an early queen becomes a target.",
+        question: "Can the queen be chased away from there?",
+      },
+      "same-piece-twice": {
+        principle: "In the opening, do not move a piece twice while others are still at home.",
+        question: "Which of my pieces has not moved yet?",
+      },
+      "opening-development": {
+        principle: "Each opening move should bring a new piece into the game.",
+        question: "Which of my pieces is still not out?",
+      },
+      "opening-center": {
+        principle: "Start by taking or controlling the centre.",
+        question: "Does this move help me in the centre?",
       },
     },
   },

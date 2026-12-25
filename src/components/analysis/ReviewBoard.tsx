@@ -300,9 +300,11 @@ export function ReviewBoard({
       report,
       evalBefore: before,
       evalAfter: after,
+      history: moves.slice(0, ply - 1),
+      phase: phases[ply - 1],
     });
     return data ? describeMove(fens[ply - 1], data, moveStyle) : null;
-  }, [report, evals, fens, moves, ply, moveStyle]);
+  }, [report, evals, fens, moves, ply, moveStyle, phases]);
 
   // The same note for the last move of a tried line. It appears once the
   // engine has finished looking at the position after that move.
@@ -316,6 +318,8 @@ export function ReviewBoard({
     if (!before || !after) return null;
     const triedReport = classifyMove(before, after, move, fenBefore);
     if (!triedReport) return null;
+    const line = [...fens.slice(0, ply + 1), ...variation.map((item) => item.fen)];
+    const linePhases = phasesOf(line);
     const data = explainMove({
       fenBefore,
       move,
@@ -323,14 +327,15 @@ export function ReviewBoard({
       report: triedReport,
       evalBefore: before,
       evalAfter: after,
+      history: [...moves.slice(0, ply), ...variation.slice(0, -1)],
+      phase: linePhases[linePhases.length - 2],
     });
-    const line = [...fens.slice(0, ply + 1), ...variation.map((item) => item.fen)];
     return {
       move,
       report: triedReport,
       fenBefore,
       bestLine: before.lines[0]?.pv ?? [],
-      phase: phasesOf(line)[line.length - 1],
+      phase: linePhases[linePhases.length - 1],
       text: data ? describeMove(fenBefore, data, moveStyle) : null,
     };
   }, [variation, tried, evals, fens, moves, ply, moveStyle]);

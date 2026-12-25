@@ -1,10 +1,12 @@
+import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import type { MoveClass, PositionEval } from "@/lib/analysis/types";
-import { START_FEN, playMove } from "@/lib/chess/game";
+import { START_FEN, playMove, type PlayedMove } from "@/lib/chess/game";
 import { cancelTrades, exchangeValue, passTurn, playLine, threatValue } from "./board";
 import { describeMove, listPieces } from "./describe";
 import { explainMove } from "./explainMove";
-import { phasesOf } from "./phase";
+import { minorsAtHome, minorsOut } from "./opening";
+import { phasesOf, type Phase } from "./phase";
 import { lineWords, moveWords } from "./words";
 
 /** A made-up engine result: score in centipawns (White's view) and a line. */
@@ -269,5 +271,104 @@ describe("moves in plain words", () => {
     const text = describeMove(fen, explanation, "words");
     expect(text.happened).toContain("White has lost a bishop. The moves: 4. White: bishop to g5; 4… Black: queen takes bishop on g5.");
     expect(text.better[0]).toBe("Bishop takes bishop on d6 was better.");
+  });
+});
+
+describe("opening remarks", () => {
+  /** Plays the moves from `start` and explains the last one. */
+  function explainLast(
+    sans: string[],
+    moveClass: MoveClass,
+    best: string,
+    reply: string,
+    phase: Phase = "opening",
+    start = START_FEN,
+  ) {
+    const chess = new Chess(start);
+    const played: PlayedMove[] = [];
+    let fenBefore = start;
+    for (const san of sans) {
+      fenBefore = chess.fen();
+      const move = chess.move(san);
+      played.push({ san: move.san, from: move.from, to: move.to, fen: chess.fen() });
+    }
+    const explanation = explainMove({
+      fenBefore,
+      move: played[played.length - 1],
+      previous: played[played.length - 2],
+      report: { class: moveClass, loss: 0.15, best },
+      evalBefore: cp(20, best),
+      evalAfter: cp(-60, reply),
+      history: played.slice(0, -1),
+      phase,
+    });
+    if (!explanation) throw new Error("no explanation");
+    return { explanation, text: describeMove(fenBefore, explanation) };
+  }
+
+  it("counts knights and bishops at home and out", () => {
+    expect(minorsAtHome(START_FEN, "white")).toBe(4);
+    const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+    expect(minorsOut(fen, "white")).toBe(1);
+    expect(minorsAtHome(fen, "black")).toBe(3);
+  });
+
+  it("says what a good opening move does", () => {
+    expect(explainLast(["e4"], "best", "e2e4", "e7e5").text.happened).toEqual([
+      "Puts a pawn in the centre.",
+      "Opens a line for the bishop.",
+    ]);
+    expect(explainLast(["e4", "e5", "Nf3"], "best", "g1f3", "b8c6").text.happened).toEqual([
+      "Now threatens to win the pawn on e5.",
+      "Brings the knight into the game.",
+    ]);
+    const castle = explainLast(["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "O-O"], "best", "e1g1", "g8f6");
+    expect(castle.text.happened).toEqual(["Castles: the king is safer and the rook comes into play."]);
+  });
+
+  it("names the opening rule a weak move breaks", () => {
+    const queen = explainLast(["e4", "e5", "Qh5"], "inaccuracy", "g1f3", "b8c6");
+    expect(queen.text.tag).toBe("early-queen");
+    expect(queen.text.happened).toContain(
+      "The queen comes out while four knights and bishops are still at home.",
+    );
+
+    const twice = explainLast(["e4", "e5", "Nf3", "Nc6", "Ng1"], "inaccuracy", "f1b5", "g8f6");
+    expect(twice.text.tag).toBe("same-piece-twice");
+
+    const king = explainLast(["e4", "e5", "Ke2"], "mistake", "g1f3", "g8f6");
+    expect(king.text.tag).toBe("lost-castling");
+
+    const slow = explainLast(["e4", "Nf6", "d3", "Nc6", "a3"], "inaccuracy", "g1f3", "e7e5");
+    expect(slow.text.tag).toBe("opening-development");
+    expect(slow.text.happened).toContain(
+      "This side has no knights and bishops out, the opponent has two, and this move does not bring out another.",
+    );
+  });
+
+  it("does not blame a good move, and leaves the rules out after the opening", () => {
+    expect(explainLast(["e4", "e5", "Qh5"], "good", "g1f3", "b8c6").text.tag).toBeNull();
+    const later = explainLast(["e4", "e5", "Nf3", "Nc6", "Ng1"], "inaccuracy", "f1b5", "g8f6", "middlegame");
+    expect(later.text.tag).toBeNull();
+  });
+
+  it("does not call an even trade a losing capture", () => {
+    // Knight takes bishop, pawn takes knight: nothing is lost.
+    const fen = "r1bqkb1r/5p1p/2p2np1/pp1pp3/3nP3/1B1Q4/PPPP1PPP/RNB2KNR b kq - 1 10";
+    const move = playMove(fen, "d4", "b3")!;
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: "inaccuracy", loss: 0.12, best: "a5a4" },
+      evalBefore: cp(-300, "a5a4"),
+      evalAfter: cp(-200, "a2b3"),
+    })!;
+    expect(explanation.problem).toBeNull();
+  });
+
+  it("reminds a king stuck in the middle to castle", () => {
+    const fen = "r1bq1rk1/pppp1ppp/2n2n2/2b5/2B5/2N2N2/PPPP1PPP/R1BQK2R w KQ - 0 12";
+    const late = explainLast(["a3"], "inaccuracy", "e1g1", "f8e8", "middlegame", fen);
+    expect(late.text.tag).toBe("late-castling");
   });
 });

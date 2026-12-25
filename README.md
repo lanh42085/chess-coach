@@ -15,7 +15,7 @@ your own weaknesses.
 - [x] M3 — Import games: paste PGN, or fetch from chess.com / Lichess
 - [x] M3b — Accounts (Neon Auth) and saved games in Postgres
 - [x] M4 — Stockfish evaluation, evaluation graph, move classification
-- [ ] M5 — Written explanations for every move (M5a basic habits: done; opening, middlegame, endgame, LLM wording: to do)
+- [ ] M5 — Written explanations for every move (M5a basic habits and M5b opening: done; middlegame, endgame, LLM wording: to do)
 - [ ] M6 — Play against an easy engine, then review
 - [ ] M7 — Short beginner path
 

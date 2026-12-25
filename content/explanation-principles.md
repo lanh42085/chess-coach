@@ -46,19 +46,29 @@ Nước tốt chỉ nhận một câu khen kèm tên nguyên tắc đã làm đ�
 
 Lưu ý nguồn: bộ Steps hầu như không dạy khai cuộc (ba quy tắc ở Step 2, một
 trang về thời gian ở Step 5, vài trang ở Step 6); Fischer và Silman không có.
-Vì vậy phần lớn dòng dưới đây có gốc C. Trước khi dùng, dự án sẽ đối chiếu
-với *Chess Fundamentals* (Capablanca, bản Project Gutenberg 33870, miền công).
+Vì vậy phần lớn dòng dưới đây có gốc C.
+
+Đã đối chiếu ngày 25/12/2026 với *Chess Fundamentals* (Capablanca, bản Project
+Gutenberg 33870, miền công), ký hiệu gốc "Ca" kèm số mục. Phạm vi đã đọc: mục
+6-7, 20-25 và các ván 2-4, 6 của phần II; mục 27-33 và ván 8-14 chưa đọc.
+Kết quả: ra quân nhanh, không đi một quân hai lần, trung tâm và tụt phát
+triển đều có trong sách; hậu ra sớm chỉ có gián tiếp qua một ví dụ; nhập
+thành được coi là một phần của việc ra quân, sách không có quy tắc riêng về
+giữ quyền nhập thành (dòng `lost-castling` vẫn là gốc C).
+
+Sáu dòng đầu bảng (từ `opening-center` tới `lost-castling`) đã có trong code
+từ M5b; năm dòng còn lại chưa làm.
 
 Phạm vi giai đoạn: từ nước 1 đến khi cả hai bên đã ra gần hết quân nhẹ và
 nhập thành, hoặc khi lượng quân trên bàn giảm tới ngưỡng trung cuộc.
 
 | Tag | Dấu hiệu code kiểm tra | Nguyên tắc | Câu tự hỏi | Bậc | Gốc |
 |---|---|---|---|---|---|
-| `opening-center` | hết nước 6 mà chưa có tốt nào ở 4 ô giữa và không quân nào nhắm vào đó | Mở đầu bằng việc chiếm hoặc kiểm soát trung tâm | "Nước này có giúp tôi ở trung tâm không?" | A | S2 |
-| `opening-development` | số quân nhẹ đã rời hàng cuối ít hơn đối thủ từ 2 trở lên | Mỗi nước khai cuộc nên đưa thêm một quân mới ra trận | "Quân nào của tôi còn chưa ra?" | A | S2, S5 |
-| `same-piece-twice` | một quân đi lần thứ hai trước nước 10 khi còn 2 quân nhẹ chưa ra, và không phải để ăn quân hay tránh mất quân | Đừng đi một quân hai lần khi quân khác còn ngồi nhà | "Có quân nào chưa ra mà tôi nên đi trước không?" | A | C |
-| `early-queen` | hậu ra trước nước 6 rồi bị đuổi mất nhịp (đối thủ ra quân kèm tấn công hậu) | Hậu ra sớm thành mục tiêu, đối thủ ra quân miễn phí | "Hậu ra đây có bị đuổi không?" | A | C |
-| `late-castling` | sau nước 12 vua còn ở giữa, vẫn nhập thành được, và cột giữa đang mở hoặc nửa mở | Đưa vua vào chỗ an toàn trước khi trung tâm mở | "Vua tôi đã an toàn chưa?" | A | S2, S6 |
+| `opening-center` | hết nước 6 mà chưa có tốt nào ở 4 ô giữa và không quân nào nhắm vào đó | Mở đầu bằng việc chiếm hoặc kiểm soát trung tâm | "Nước này có giúp tôi ở trung tâm không?" | A | S2, Ca §7 |
+| `opening-development` | số quân nhẹ đã rời hàng cuối ít hơn đối thủ từ 2 trở lên | Mỗi nước khai cuộc nên đưa thêm một quân mới ra trận | "Quân nào của tôi còn chưa ra?" | A | S2, S5, Ca §6, §22 |
+| `same-piece-twice` | một quân đi lần thứ hai trước nước 10 khi còn 2 quân nhẹ chưa ra, và không phải để ăn quân hay tránh mất quân | Đừng đi một quân hai lần khi quân khác còn ngồi nhà | "Có quân nào chưa ra mà tôi nên đi trước không?" | A | Ca §6, §22 |
+| `early-queen` | hậu ra trước nước 6 rồi bị đuổi mất nhịp (đối thủ ra quân kèm tấn công hậu) | Hậu ra sớm thành mục tiêu, đối thủ ra quân miễn phí | "Hậu ra đây có bị đuổi không?" | A | C, Ca §7 (gián tiếp) |
+| `late-castling` | sau nước 12 vua còn ở giữa, vẫn nhập thành được, và cột giữa đang mở hoặc nửa mở | Đưa vua vào chỗ an toàn trước khi trung tâm mở | "Vua tôi đã an toàn chưa?" | A | S2, S6, Ca §6 (một phần) |
 | `lost-castling` | vua hoặc xe đi làm mất quyền nhập thành khi không bị ép | Giữ quyền nhập thành cho tới khi dùng nó | "Nước này có làm tôi hết nhập thành không?" | B | C |
 | `king-shield-pawn` | đẩy tốt trước vua đã nhập thành mà engine đánh giá tụt | Tốt trước vua là lá chắn, đẩy rồi không lùi lại được | "Đẩy tốt này có mở đường tới vua tôi không?" | B | S6 |
 | `pawn-grab` | hậu ăn tốt ở cánh (b2, b7...) trong khai cuộc rồi bị bắt hoặc bị tấn công mất nhịp | Đừng đem hậu đi ăn một tốt xa khi chưa ra hết quân | "Ăn tốt này tôi mất mấy nhịp?" | C | S6 |
