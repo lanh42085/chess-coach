@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
+import { clearSavedComments } from "@/lib/llm/client";
 import { clearStoredGames, readStoredGames } from "@/lib/storage/games";
 import { pushGames } from "@/lib/storage/remote";
 import { strings } from "@/lib/strings";
@@ -37,6 +38,7 @@ export function UserMenu() {
     await authClient.signOut();
     // On a shared computer the next person must not inherit these games.
     clearStoredGames();
+    clearSavedComments();
     window.sessionStorage.removeItem(SYNCED_KEY);
     router.push("/");
     router.refresh();

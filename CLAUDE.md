@@ -34,7 +34,10 @@
   dev (thử, dùng ở máy). Mỗi nhánh có người dùng Neon Auth riêng. Không Docker.
   Thay đổi lược đồ viết thành file SQL trong db/migrations, chạy bằng
   `npm run db:migrate`.
-- LLM: Claude Haiku 5.5 (model id claude-haiku-5-5).
+- LLM: Claude Sonnet 5.6 (model id claude-sonnet-5-6), chốt 25/12/2026 thay
+  cho Haiku 5.5: so sánh trên 30 nước (scripts/wording) cho thấy Haiku hay
+  thêm chi tiết cờ không có trong ghi chú. Chỉ gọi LLM cho nước có lỗi; nước
+  ổn giữ câu mẫu.
 - Sách nền (chốt 24/12/2026): Learning Chess Step 1-6 (sách bài tập) làm khung
   chủ đề và thứ tự; Silman's Complete Endgame Course làm khung tàn cuộc theo
   elo; Bobby Fischer Teaches Chess cho chiếu hết và cách dạy từng bước nhỏ.

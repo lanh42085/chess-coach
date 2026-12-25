@@ -31,6 +31,7 @@ import { showLine, showMove, type MoveStyle } from "@/lib/explain/words";
 import { fetchTablebase, inTablebase, type Tablebase } from "@/lib/tablebase";
 import type { GameResult } from "@/lib/importers/types";
 import { loadAnalysis, saveAnalysis } from "@/lib/storage/analyses";
+import { authClient } from "@/lib/auth/client";
 import { strings } from "@/lib/strings";
 import { AnalysisSummary } from "./AnalysisSummary";
 import { EvalBar } from "./EvalBar";
@@ -321,6 +322,9 @@ export function ReviewBoard({
   // tablebase about the position before the move on screen. The note shows
   // at once and gains its certain verdict when the answer arrives.
   const [tables, setTables] = useState<Record<string, Tablebase | null>>({});
+  // Only signed-in players can ask for the AI wording of a mistake.
+  const { data: session } = authClient.useSession();
+  const signedIn = Boolean(session?.user);
   const notedFen = inVariation
     ? variation.length > 1
       ? variation[variation.length - 2].fen
@@ -584,6 +588,13 @@ export function ReviewBoard({
                 phase={phases[ply]}
                 text={explanation}
                 onShowBetter={explanation?.better.length ? showBetter : undefined}
+                plain={{
+                  // The move number comes from the position, so games that
+                  // start from a set-up position are numbered correctly.
+                  move: `${fens[ply - 1].split(" ")[5]}${fens[ply - 1].split(" ")[1] === "w" ? "." : "..."} ${showMove(fens[ply - 1], moves[ply - 1].san, moveStyle, true)}`,
+                  side: fens[ply - 1].split(" ")[1] === "w" ? "White" : "Black",
+                  signedIn,
+                }}
               />
             ) : (
               <p className="text-muted">{s.variation.hint}</p>

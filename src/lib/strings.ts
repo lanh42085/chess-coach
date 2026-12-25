@@ -151,6 +151,16 @@ export const strings = {
     sides: { white: "White", black: "Black" },
     pieces: { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" },
     plurals: { p: "pawns", n: "knights", b: "bishops", r: "rooks", q: "queens", k: "kings" },
+    plain: {
+      button: "Explain in plain words",
+      loading: "Writing…",
+      heading: "In plain words",
+      note: "Written by AI from the engine's analysis.",
+      original: "Show the original notes",
+      limit: "You have used today's AI explanations. They come back tomorrow.",
+      failed: "Could not write it this time. The notes above are still correct.",
+      guest: "Sign in to have mistakes explained in plain words.",
+    },
     headings: {
       happened: "What happened",
       idea: "The idea",

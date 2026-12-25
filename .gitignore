@@ -52,3 +52,6 @@ next-env.d.ts
 
 # Stockfish engine files, copied from node_modules by scripts/copy-engine.mjs
 /public/engine/
+
+# output of the wording comparison
+/scripts/wording/out/

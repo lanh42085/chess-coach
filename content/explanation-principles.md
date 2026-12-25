@@ -230,6 +230,21 @@ này là thua".
 | `defender-trades-pawns` | bên thủ tránh đổi tốt, hoặc bên thắng đổi hết tốt | Bên kém đổi tốt, bên hơn giữ tốt | "Đổi tốt này lợi cho ai?" | C | Si7 |
 | `two-weaknesses` | đối thủ bị động hoàn toàn; engine mở mặt trận thứ hai, mình cố phá một chỗ | Một điểm yếu thì giữ được; tạo thêm điểm yếu thứ hai ở cánh kia | "Họ đang giữ được chỗ này; tôi mở thêm chỗ nào?" | D | Si8 |
 
+## Diễn đạt bằng LLM (M5e-1)
+
+- Model: Claude Sonnet 5.6. So sánh trên 30 nước (scripts/wording) cho thấy
+  Haiku 5.5 hay thêm chi tiết cờ không có trong ghi chú; Sonnet thì không.
+- LLM chỉ nhận đúng các câu mà phần review đã hiện (điều đã xảy ra, bài học,
+  nước tốt hơn, dòng engine) và viết lại thành 1 đến 4 câu. Nó không thấy bàn
+  cờ và không được thêm nhận định cờ nào.
+- Chỉ gọi cho nước có lỗi (có bài học). Nước ổn giữ câu mẫu.
+- Chỉ người đã đăng nhập, chỉ khi bấm nút, tối đa 100 lần mỗi ngày mỗi tài
+  khoản. Câu đã viết được nhớ trong trình duyệt để không trả tiền hai lần.
+- Lưới an toàn: câu trả lời có nước đi hoặc ô cờ không nằm trong ghi chú, hay
+  dài quá 90 từ, thì bị bỏ và giữ câu mẫu. Lưới này không bắt được nhận định
+  viết bằng lời, nên độ tin cậy chủ yếu đến từ model và prompt.
+- Người dùng luôn xem lại được ghi chú gốc bằng "Show the original notes".
+
 ## Tổng kết cuối ván
 
 Mỗi giai đoạn chọn **một** bài học: lỗi có mức tụt xác suất thắng lớn nhất
