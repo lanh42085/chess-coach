@@ -38,6 +38,15 @@ import {
   type OpeningFact,
   type OpeningProblem,
 } from "./opening";
+import type { Tablebase, Wdl } from "@/lib/tablebase";
+import {
+  basicMatePiece,
+  canMate,
+  isStalemate,
+  movesWasted,
+  verdictOf,
+  type Verdict,
+} from "./endgame";
 import type { Phase } from "./phase";
 import {
   lineShape,
@@ -64,6 +73,11 @@ import { tacticsOf, targetSquares } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
+  | "stalemate-aware"
+  | "insufficient-material"
+  | "liquidation"
+  | "draw-resource"
+  | "basic-mates"
   | "hanging-piece"
   | "missed-threat"
   | "count-attackers"
@@ -169,6 +183,16 @@ export type Problem =
   | { tag: "answer-threat"; piece: PieceType; square: string; played: Way; best: Way }
   /** An active-looking move that `san` refutes. */
   | { tag: "temptation"; san: string; fen: string }
+  /** A winning position ended in stalemate. */
+  | { tag: "stalemate-aware" }
+  /** allowed: the last pawn goes and the win with it; missed: could have taken theirs. */
+  | { tag: "insufficient-material"; side: "allowed" | "missed" }
+  /** A trade into an ending whose result the tablebase knows is worse. */
+  | { tag: "liquidation"; before: Wdl; after: Wdl }
+  /** The position could be held with `san`, and now it is lost. */
+  | { tag: "draw-resource"; san: string; fen: string }
+  /** Queen or rook against a bare king, mated the slow way. */
+  | { tag: "basic-mates"; piece: "q" | "r"; slower: number }
   | OpeningProblem;
 
 /** What a line of play does to the material of the side that just moved. */
@@ -185,6 +209,8 @@ export interface MoveExplanation {
   weak: boolean;
   facts: Fact[];
   problem: Problem | null;
+  /** The certain result the move gave away, when the tablebase knows. */
+  verdict: Verdict | null;
   /** Where the played move leads, when it costs material. */
   consequence: Outcome | null;
   better: {
@@ -214,8 +240,20 @@ export interface ExplainInput {
   history?: readonly PlayedMove[];
   /** The phase of the game at this move; opening remarks need it. */
   phase?: Phase;
+  /** The tablebase's answer for the position before the move, when it has one. */
+  tablebase?: Tablebase | null;
 }
 
+/** Checkmates say more than any endgame remark. */
+const MATE_TAGS = new Set<string>([
+  "allowed-mate",
+  "missed-mate",
+  "back-rank",
+  "luft",
+  "left-back-rank",
+  "lure-defender",
+  "pawn-cover-sac",
+]);
 /** How many half-moves of the engine's line the reader is shown. */
 const SHOWN_PLIES = 5;
 const WEAK = new Set(["inaccuracy", "mistake", "blunder"]);
@@ -496,7 +534,20 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const tookSomething = facts.some((fact) => fact.kind === "capture");
   const minor = (fact: Fact) => fact.kind === "attacks" && (!fact.trade || tookSomething);
   if (facts.some((fact) => !minor(fact))) facts = facts.filter((fact) => !minor(fact));
-  const weak = WEAK.has(report.class);
+  // What is certain counts whatever the engine's estimate says: a move that
+  // gives away the tablebase result, or stalemates a won game, is weak.
+  const verdict = verdictOf(input.tablebase, playedUci);
+  const scoreBefore = positionScore(evalBefore);
+  const wasWinning =
+    input.tablebase?.result === "win" ||
+    (scoreBefore !== null && winningChancesFor(scoreBefore, mover) >= 0.5);
+  const stalemated = isStalemate(move.fen) && wasWinning;
+  // And when the tablebase says the result did not change, the engine's
+  // "inaccuracy" is only a longer or shorter road to the same end.
+  const sameResult =
+    input.tablebase?.result != null &&
+    input.tablebase.moves[playedUci]?.result === input.tablebase.result;
+  const weak = verdict !== null || stalemated || (WEAK.has(report.class) && !sameResult);
 
   const bestLine = evalBefore.lines[0]?.pv ?? [];
   // Count only the moves the reader is shown, so "it wins a rook" can be
@@ -692,6 +743,38 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
     }
   }
 
+  // Endgame knowledge is certain, so it replaces any guess made above
+  // (only a named checkmate says more).
+  const guessed = problem;
+  const endgameProblem = (): Problem | null => {
+    if (stalemated) return { tag: "stalemate-aware" };
+    const foe = other(mover);
+    if (verdict) {
+      const lastPawnGoes =
+        verdict.before === "win" &&
+        canMate(fenBefore, mover) &&
+        (!canMate(move.fen, mover) || (reply?.captured !== undefined && !canMate(reply.after, mover)));
+      if (lastPawnGoes) return { tag: "insufficient-material", side: "allowed" };
+      if (best?.captured && canMate(fenBefore, foe) && !canMate(best.after, foe)) {
+        return { tag: "insufficient-material", side: "missed" };
+      }
+      if (played.captured && reply?.captured && reply.to === move.to) {
+        return { tag: "liquidation", ...verdict };
+      }
+      if (verdict.before === "draw" && best) {
+        return { tag: "draw-resource", san: best.san, fen: fenBefore };
+      }
+      return null;
+    }
+    const piece = basicMatePiece(fenBefore, mover);
+    const slower = movesWasted(input.tablebase, playedUci);
+    if (piece && slower >= 2 && !guessed) return { tag: "basic-mates", piece, slower };
+    return null;
+  };
+  const endgame = endgameProblem();
+  // A stalemate is on the board; a missed mate is only what might have been.
+  if (endgame && (stalemated || !(problem && MATE_TAGS.has(problem.tag)))) problem = endgame;
+
   let better: MoveExplanation["better"] = null;
   if (best) {
     better = {
@@ -705,5 +788,5 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       line: lineToSan(fenBefore, bestLine, SHOWN_PLIES),
     };
   }
-  return { mover, weak, facts, problem, consequence, better };
+  return { mover, weak, facts, problem, verdict, consequence, better };
 }

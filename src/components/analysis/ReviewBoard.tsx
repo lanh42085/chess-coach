@@ -28,6 +28,7 @@ import { describeMove } from "@/lib/explain/describe";
 import { explainMove } from "@/lib/explain/explainMove";
 import { phasesOf } from "@/lib/explain/phase";
 import { showLine, showMove, type MoveStyle } from "@/lib/explain/words";
+import { fetchTablebase, inTablebase, type Tablebase } from "@/lib/tablebase";
 import type { GameResult } from "@/lib/importers/types";
 import { loadAnalysis, saveAnalysis } from "@/lib/storage/analyses";
 import { strings } from "@/lib/strings";
@@ -316,6 +317,28 @@ export function ReviewBoard({
   ]);
 
   // ---- What to say about the move just played ---------------------------
+  // With few pieces left the result is known for certain: ask the endgame
+  // tablebase about the position before the move on screen. The note shows
+  // at once and gains its certain verdict when the answer arrives.
+  const [tables, setTables] = useState<Record<string, Tablebase | null>>({});
+  const notedFen = inVariation
+    ? variation.length > 1
+      ? variation[variation.length - 2].fen
+      : fens[ply]
+    : ply > 0
+      ? fens[ply - 1]
+      : null;
+  useEffect(() => {
+    if (!notedFen || !inTablebase(notedFen) || notedFen in tables) return;
+    let current = true;
+    fetchTablebase(notedFen).then((table) => {
+      if (current) setTables((all) => ({ ...all, [notedFen]: table }));
+    });
+    return () => {
+      current = false;
+    };
+  }, [notedFen, tables]);
+
   const report = !inVariation && ply > 0 ? reports[ply - 1] : null;
   const phases = useMemo(() => phasesOf(fens), [fens]);
   // The coach's note: facts worked out from the board and the engine's lines.
@@ -332,9 +355,10 @@ export function ReviewBoard({
       evalAfter: after,
       history: moves.slice(0, ply - 1),
       phase: phases[ply - 1],
+      tablebase: tables[fens[ply - 1]],
     });
     return data ? describeMove(fens[ply - 1], data, moveStyle) : null;
-  }, [report, evals, fens, moves, ply, moveStyle, phases]);
+  }, [report, evals, fens, moves, ply, moveStyle, phases, tables]);
 
   // The same note for the last move of a tried line. It appears once the
   // engine has finished looking at the position after that move.
@@ -359,6 +383,7 @@ export function ReviewBoard({
       evalAfter: after,
       history: [...moves.slice(0, ply), ...variation.slice(0, -1)],
       phase: linePhases[linePhases.length - 2],
+      tablebase: tables[fenBefore],
     });
     return {
       move,
@@ -368,7 +393,7 @@ export function ReviewBoard({
       phase: linePhases[linePhases.length - 1],
       text: data ? describeMove(fenBefore, data, moveStyle) : null,
     };
-  }, [variation, tried, evals, fens, moves, ply, moveStyle]);
+  }, [variation, tried, evals, fens, moves, ply, moveStyle, tables]);
 
   /** The engine's line ("f4d6", "c7d6", ...) played out from `from`. */
   const lineFrom = (from: string, pv: readonly string[]) => {

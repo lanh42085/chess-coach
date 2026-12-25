@@ -210,6 +210,17 @@ export const strings = {
       "answer-threat":
         "The {piece} on {square} was under attack. This answers by {played}; {best} was the better way.",
       temptation: "This looks active, but {san} is a strong answer.",
+      "stalemate-aware":
+        "This is stalemate: their king is not in check but has no legal move, so a won game ends in a draw.",
+      insufficientAllowed:
+        "This lets the last pawn go, and the pieces that are left cannot give checkmate: the win is gone.",
+      insufficientMissed:
+        "Taking their last pawn would have left them without enough pieces to give checkmate.",
+      liquidation:
+        "This trade changes the result for certain: the ending was {before} and is now {after}.",
+      "draw-resource": "This position could still be held: {san} draws, and now it is lost.",
+      "basic-mates":
+        "This still wins, but checkmate is now about {slower} moves further away than it had to be.",
       "king-shield-pawn":
         "This pawn was part of the wall in front of the king, and a pawn cannot go back.",
       "king-in-center":
@@ -326,6 +337,8 @@ export const strings = {
       mate: ", checkmate",
       turn: "{number} {side}: {move}",
     },
+    results: { win: "a win", draw: "a draw", loss: "a loss" },
+    verdict: "The endgame tablebase is certain: this position was {before} and is now {after}.",
     noReason: "The engine prefers another move here, but there is no simple reason to point at yet.",
     lessons: {
       "hanging-piece": {
@@ -427,6 +440,26 @@ export const strings = {
       temptation: {
         principle: "Do not trust the first move that looks good: try the opponent's strongest reply.",
         question: "What is their strongest answer?",
+      },
+      "stalemate-aware": {
+        principle: "When their king is almost out of squares, check that it still has a move.",
+        question: "After this move, do they still have a legal move?",
+      },
+      "insufficient-material": {
+        principle: "Know which pieces can give checkmate; the defender aims for the ones that cannot.",
+        question: "If the last pawn goes, can this still be won?",
+      },
+      liquidation: {
+        principle: "Before trading down into an endgame, know whether that endgame is won or drawn.",
+        question: "After everything is traded, who wins what is left?",
+      },
+      "draw-resource": {
+        principle: "A bad position can still hold a draw: perpetual check, stalemate or a fortress.",
+        question: "Do I have a way to draw here?",
+      },
+      "basic-mates": {
+        principle: "Checkmate happens at the edge: make the king's box smaller and bring your own king to help.",
+        question: "Did their king's area get smaller after this move?",
       },
       "back-rank": {
         principle: "A king with no escape square can be mated on its back rank.",

@@ -157,6 +157,17 @@ bảng tra tàn cuộc ở M5d.
 
 ## Tàn cuộc
 
+Từ M5d-1 có trong code (src/lib/explain/endgame.ts, src/lib/tablebase.ts):
+`stalemate-aware`, `insufficient-material`, `liquidation`, `draw-resource`,
+`basic-mates`. Thế cờ còn từ 7 quân trở xuống được hỏi bảng tra Syzygy của
+Lichess qua route /api/tablebase; khi nước đi làm kết quả chắc chắn xấu đi
+mà không khớp tag nào thì lời giải thích vẫn nêu kết quả trước và sau. Giới
+hạn: `liquidation` chỉ nhận ra khi thế cờ TRƯỚC nước đổi quân đã còn từ 7
+quân trở xuống; `draw-resource` chỉ nêu nước giữ hòa, chưa nói đó là chiếu
+vĩnh viễn, pát hay pháo đài; `basic-mates` chỉ tính hậu hoặc xe chống vua
+trơ trọi và chỉ nhắc khi chậm hơn từ 2 nước. Khi bảng tra nói kết quả không
+đổi thì nhãn "inaccuracy" của engine không được coi là lỗi.
+
 Phạm vi giai đoạn: khi lượng quân nặng nhẹ còn ít (ngưỡng cụ thể chốt ở phần
 code). Khi còn từ 7 quân trở xuống, kết quả thắng hay hòa lấy từ bảng tra
 Syzygy nên lời giải thích nói được chính xác "trước nước này là hòa, sau nước

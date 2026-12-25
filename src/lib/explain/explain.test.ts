@@ -5,10 +5,12 @@ import type { MoveClass, PositionEval } from "@/lib/analysis/types";
 import { START_FEN, playMove, type PlayedMove } from "@/lib/chess/game";
 import { cancelTrades, exchangeValue, passTurn, playLine, threatValue } from "./board";
 import { describeMove, listPieces } from "./describe";
+import { canMate } from "./endgame";
 import { explainMove } from "./explainMove";
 import { minorsAtHome, minorsOut } from "./opening";
 import { phasesOf, type Phase } from "./phase";
 import { lineWords, moveWords } from "./words";
+import { inTablebase, menOf, parseTablebase, type Tablebase, type Wdl } from "@/lib/tablebase";
 
 /** A made-up engine result: score in centipawns (White's view) and a line. */
 const cp = (value: number, ...pv: string[]): PositionEval => ({
@@ -843,5 +845,187 @@ describe("sentences checked on long games", () => {
     // Byrne - Fischer 1956 after 6. Qb3: Black still has five pieces at home.
     const fen = "rnbq1rk1/ppp1ppbp/5np1/3p4/2PP1B2/1QN2N2/PP2PPPP/R3KB1R b KQ - 3 6";
     expect(phasesOf([fen])).toEqual(["opening"]);
+  });
+});
+
+describe("tablebase", () => {
+  it("counts the pieces and knows what it covers", () => {
+    expect(menOf(START_FEN)).toBe(32);
+    expect(inTablebase(START_FEN)).toBe(false);
+    expect(inTablebase("4k3/6KP/8/8/8/8/7p/8 w - - 0 1")).toBe(true);
+  });
+
+  it("reads the server's answer from the mover's side", () => {
+    const table = parseTablebase({
+      category: "win",
+      dtm: 17,
+      moves: [
+        { uci: "h7h8q", category: "loss", dtm: -16 },
+        { uci: "g7g8", category: "draw", dtm: 0 },
+        { uci: "g7h6", category: "cursed-win", dtm: null },
+        { uci: "g7f6", category: "unknown", dtm: null },
+      ],
+    });
+    expect(table?.result).toBe("win");
+    expect(table?.moves.h7h8q).toEqual({ result: "win", mateIn: 17 });
+    expect(table?.moves.g7g8).toEqual({ result: "draw", mateIn: null });
+    // A win the fifty-move rule takes away is a draw, for both sides.
+    expect(table?.moves.g7h6.result).toBe("draw");
+    expect(table?.moves.g7f6.result).toBeNull();
+    expect(parseTablebase({ error: "nope" })).toBeNull();
+  });
+});
+
+describe("endgame", () => {
+  /** A made-up tablebase answer: the result, then each move's result. */
+  const table = (result: Wdl, moves: Record<string, Wdl>, mateIn: Record<string, number> = {}): Tablebase => ({
+    result,
+    mateIn: mateIn[""] ?? null,
+    moves: Object.fromEntries(
+      Object.entries(moves).map(([uci, wdl]) => [uci, { result: wdl, mateIn: mateIn[uci] ?? null }]),
+    ),
+  });
+  const explainWith = (
+    fen: string,
+    from: string,
+    to: string,
+    moveClass: MoveClass,
+    best: string,
+    before: PositionEval,
+    after: PositionEval,
+    tablebase: Tablebase | null,
+  ) => {
+    const move = playMove(fen, from, to);
+    if (!move) throw new Error("illegal test move");
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: moveClass, loss: 0, best },
+      evalBefore: before,
+      evalAfter: after,
+      tablebase,
+    });
+    if (!explanation) throw new Error("no explanation");
+    return { explanation, text: describeMove(fen, explanation) };
+  };
+
+  it("knows which pieces can give checkmate", () => {
+    expect(canMate("4k3/8/8/8/8/8/8/4KB2 w - - 0 1", "white")).toBe(false);
+    expect(canMate("4k3/8/8/8/8/8/8/3NKN2 w - - 0 1", "white")).toBe(false);
+    expect(canMate("4k3/8/8/8/8/8/8/3NKB2 w - - 0 1", "white")).toBe(true);
+    expect(canMate("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", "white")).toBe(true);
+  });
+
+  it("names a stalemate that throws away a won game", () => {
+    // Qc7 leaves the king on a8 without a move and not in check.
+    const fen = "k7/8/1K6/8/8/8/2Q5/8 w - - 0 1";
+    const { text } = explainWith(fen, "c2", "c7", "blunder", "c2c8", mate(1, "c2c8"), cp(0), null);
+    expect(text.tag).toBe("stalemate-aware");
+    expect(text.happened).toContain(
+      "This is stalemate: their king is not in check but has no legal move, so a won game ends in a draw.",
+    );
+  });
+
+  it("says when the last pawn goes and the win with it", () => {
+    // The bishop steps away and the king takes the only pawn.
+    const fen = "8/8/8/8/8/2k5/1P6/2B4K w - - 0 1";
+    const { text } = explainWith(
+      fen,
+      "c1",
+      "h6",
+      "good",
+      "h1g2",
+      cp(300, "h1g2"),
+      cp(0, "c3b2"),
+      table("win", { c1h6: "draw", h1g2: "win" }),
+    );
+    expect(text.tag).toBe("insufficient-material");
+    expect(text.alternative).toBe(false);
+  });
+
+  it("names a trade into an ending with a worse result", () => {
+    // Rook takes rook, king takes back: the pawn ending is only a draw.
+    const fen = "8/8/4k3/3r4/8/3R4/4P3/4K3 w - - 0 1";
+    const { text } = explainWith(
+      fen,
+      "d3",
+      "d5",
+      "inaccuracy",
+      "d3a3",
+      cp(200, "d3a3"),
+      cp(0, "e6d5"),
+      table("win", { d3d5: "draw", d3a3: "win" }),
+    );
+    expect(text.tag).toBe("liquidation");
+    expect(text.happened).toContain(
+      "This trade changes the result for certain: the ending was a win and is now a draw.",
+    );
+  });
+
+  it("gives the tablebase's verdict when nothing more specific fits", () => {
+    const fen = "8/8/8/4k3/8/3K4/4P3/8 w - - 0 1";
+    const { text, explanation } = explainWith(
+      fen,
+      "e2",
+      "e4",
+      "good",
+      "d3e3",
+      cp(150, "d3e3"),
+      cp(100, "e5e6"),
+      table("win", { e2e4: "draw", d3e3: "win" }),
+    );
+    expect(explanation.weak).toBe(true);
+    expect(text.happened).toContain(
+      "The endgame tablebase is certain: this position was a win and is now a draw.",
+    );
+    expect(text.happened).not.toContain(
+      "The engine prefers another move here, but there is no simple reason to point at yet.",
+    );
+  });
+
+  it("says a held position could be drawn", () => {
+    const fen = "8/8/8/8/4k3/8/4p3/4K3 b - - 0 1";
+    // Black to move in a made-up case: Kd3 holds, Kf3 loses.
+    const { text } = explainWith(
+      fen,
+      "e4",
+      "f3",
+      "good",
+      "e4d3",
+      cp(0, "e4d3"),
+      cp(0, "e1e2"),
+      table("draw", { e4f3: "loss", e4d3: "draw" }),
+    );
+    expect(text.tag).toBe("draw-resource");
+    expect(text.happened).toContain("This position could still be held: Kd3 draws, and now it is lost.");
+  });
+
+  it("notices a basic mate played the slow way", () => {
+    const fen = "8/8/8/4k3/8/8/8/R3K3 w - - 0 1";
+    const slow = explainWith(
+      fen,
+      "a1",
+      "a2",
+      "good",
+      "a1a4",
+      mate(12, "a1a4"),
+      mate(-15, "e5e4"),
+      table("win", { a1a2: "win", a1a4: "win" }, { "": 23, a1a2: 31, a1a4: 23 }),
+    );
+    expect(slow.text.tag).toBe("basic-mates");
+    expect(slow.text.happened).toContain(
+      "This still wins, but checkmate is now about 4 moves further away than it had to be.",
+    );
+    const fast = explainWith(
+      fen,
+      "a1",
+      "a4",
+      "best",
+      "a1a4",
+      mate(12, "a1a4"),
+      mate(-11, "e5d5"),
+      table("win", { a1a2: "win", a1a4: "win" }, { "": 23, a1a2: 31, a1a4: 23 }),
+    );
+    expect(fast.text.tag).toBeNull();
   });
 });

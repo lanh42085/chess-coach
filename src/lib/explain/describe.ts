@@ -239,7 +239,19 @@ function problemText(problem: Problem, style: MoveStyle): string {
       });
     case "intermezzo":
     case "temptation":
+    case "draw-resource":
       return fill(s.problems[problem.tag], { san: showMove(problem.fen, problem.san, style) });
+    case "stalemate-aware":
+      return s.problems[problem.tag];
+    case "insufficient-material":
+      return s.problems[problem.side === "allowed" ? "insufficientAllowed" : "insufficientMissed"];
+    case "liquidation":
+      return fill(s.problems[problem.tag], {
+        before: s.results[problem.before],
+        after: s.results[problem.after],
+      });
+    case "basic-mates":
+      return fill(s.problems[problem.tag], { slower: problem.slower });
     case "answer-threat":
       return fill(s.problems[problem.tag], {
         piece: s.pieces[problem.piece],
@@ -294,17 +306,34 @@ function consequenceText(
   return fill(outcome.won.length > 0 ? c.traded : c.lost, values);
 }
 
+/** Problems whose sentence already tells how the result changed. */
+const RESULT_TAGS = new Set<string>([
+  "stalemate-aware",
+  "insufficient-material",
+  "liquidation",
+  "draw-resource",
+]);
+
 /** The four parts shown on the review screen for one move. */
 export function describeMove(
   fenBefore: string,
   explanation: MoveExplanation,
   style: MoveStyle = "notation",
 ): ExplanationText {
-  const { facts, problem, consequence, better, mover } = explanation;
+  const { facts, problem, verdict, consequence, better, mover } = explanation;
 
   const happened = facts.map(factText);
-  if (happened.length === 0) happened.push(s.facts.quiet);
+  // "A quiet move" before a certain verdict would only be in the way.
+  const certain = verdict !== null || problem?.tag === "stalemate-aware";
+  if (happened.length === 0 && !certain) happened.push(s.facts.quiet);
   if (problem) happened.push(problemText(problem, style));
+  // The tablebase's verdict, unless the problem's own sentence already gave it.
+  const saysResult = problem !== null && RESULT_TAGS.has(problem.tag);
+  if (verdict && !saysResult) {
+    happened.push(
+      fill(s.verdict, { before: s.results[verdict.before], after: s.results[verdict.after] }),
+    );
+  }
   const cost = consequence ? consequenceText(fenBefore, consequence, mover, style) : null;
   if (cost) happened.push(explanation.weak ? cost : `${cost} ${s.consequence.stillFine}`);
 
@@ -346,7 +375,7 @@ export function describeMove(
     }
   }
   // A weak move with nothing concrete found: say so instead of guessing.
-  if (explanation.weak && !problem && !cost) happened.push(s.noReason);
+  if (explanation.weak && !problem && !cost && !verdict) happened.push(s.noReason);
 
   const lesson = problem ? s.lessons[problem.tag] : null;
   return {
