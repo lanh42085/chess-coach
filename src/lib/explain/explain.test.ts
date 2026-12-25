@@ -372,3 +372,108 @@ describe("opening remarks", () => {
     expect(late.text.tag).toBe("late-castling");
   });
 });
+
+describe("basic tactics", () => {
+  /** What a quiet, good move from -> to is said to do. */
+  const happened = (fen: string, from: string, to: string) =>
+    explain(fen, from, to, "best", from + to, cp(0, from + to), cp(0)).text.happened;
+
+  it("names a fork, but not when the forking piece can be taken", () => {
+    expect(happened("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5", "c7")).toEqual([
+      "Gives check.",
+      "Forks the king and the rook with the knight.",
+    ]);
+    expect(happened("r3k3/8/3b4/3N4/8/8/8/4K3 w - - 0 1", "d5", "c7")).toEqual(["Gives check."]);
+  });
+
+  it("names a pin, but not when the pinned piece can take the pinner", () => {
+    expect(happened("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", "f1", "b5")).toEqual([
+      "Pins the knight on c6 to the king.",
+    ]);
+    expect(happened("4k3/8/2b5/8/8/8/8/4KB2 w - - 0 1", "f1", "b5")).not.toContain(
+      "Pins the bishop on c6 to the king.",
+    );
+  });
+
+  it("names a skewer through the king", () => {
+    expect(happened("4k2r/8/8/8/8/8/8/R3K3 w - - 0 1", "a1", "a8")).toEqual([
+      "Gives check.",
+      "Skewers the king and the rook behind it.",
+    ]);
+    // With a defended bishop behind the king there is nothing to win.
+    expect(happened("4k1b1/8/7n/8/8/8/8/R3K3 w - - 0 1", "a1", "a8")).toEqual(["Gives check."]);
+  });
+
+  it("names a discovered attack", () => {
+    expect(happened("6k1/4q3/8/8/4N3/8/8/4R1K1 w - - 0 1", "e4", "g3")).toEqual([
+      "Uncovers an attack by the rook on the queen on e7.",
+    ]);
+    // Against a defended rook the rook behind wins nothing.
+    expect(happened("4r1k1/4r3/8/8/4N3/8/8/4R1K1 w - - 0 1", "e4", "g3")).not.toContain(
+      "Uncovers an attack by the rook on the rook on e7.",
+    );
+  });
+
+  it("names a trapped piece, but not one that can still get away", () => {
+    expect(happened("6k1/8/8/1pp5/8/1B6/P1P5/6K1 b - - 0 1", "c5", "c4")).toEqual([
+      "Attacks the bishop on b3, which has no safe square.",
+    ]);
+    expect(happened("6k1/8/8/2pp4/8/1B6/P1P5/6K1 b - - 0 1", "c5", "c4")).toEqual([
+      "Now threatens to win the bishop on b3.",
+    ]);
+  });
+
+  it("blames a move that walks into a fork", () => {
+    const { text } = explain(
+      "4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 1",
+      "h2",
+      "h3",
+      "blunder",
+      "a1d1",
+      cp(0, "a1d1"),
+      cp(-500, "d4c2", "e1d2", "c2a1"),
+    );
+    expect(text.tag).toBe("fork");
+    expect(text.happened).toContain(
+      "This allows Nc2+, which forks the king and the rook with the knight.",
+    );
+  });
+
+  it("points at a fork that was missed", () => {
+    const { text } = explain(
+      "r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1",
+      "e1",
+      "e2",
+      "mistake",
+      "d5c7",
+      cp(500, "d5c7", "e8d7", "c7a8"),
+      cp(0, "a8a5"),
+    );
+    expect(text.tag).toBe("fork");
+    expect(text.happened).toContain("This misses a fork.");
+    expect(text.better).toContain("It forks the king and the rook with the knight.");
+  });
+
+  it("does not blame a fork the engine's line does not profit from", () => {
+    // Same fork, but the engine's line wins nothing with it.
+    const { text } = explain(
+      "r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1",
+      "e1",
+      "e2",
+      "inaccuracy",
+      "d5c7",
+      cp(0, "d5c7", "e8d7"),
+      cp(0, "a8a5"),
+    );
+    expect(text.tag).toBeNull();
+  });
+});
+
+describe("threats by a piece that will be taken", () => {
+  it("are not mentioned", () => {
+    // After Nxb3 the knight attacks a1 and c1, but axb3 simply takes it.
+    const fen = "r1bqkb1r/5p1p/2p2np1/pp1pp3/3nP3/1B1Q4/PPPP1PPP/RNB2KNR b kq - 1 10";
+    const { text } = explain(fen, "d4", "b3", "good", "a5a4", cp(-300, "a5a4"), cp(-250, "a2b3"));
+    expect(text.happened).toEqual(["Captures the bishop on b3."]);
+  });
+});

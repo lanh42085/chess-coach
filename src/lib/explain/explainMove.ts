@@ -23,6 +23,7 @@ import {
 } from "./board";
 import { openingFacts, openingProblem, type OpeningFact, type OpeningProblem } from "./opening";
 import type { Phase } from "./phase";
+import { TACTIC_TAGS, tacticsOf, targetSquares, type Tactic, type TacticTag } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
@@ -33,6 +34,7 @@ export type LessonTag =
   | "missed-capture"
   | "missed-mate"
   | "allowed-mate"
+  | TacticTag
   | OpeningProblem["tag"];
 
 /** Something the move does, good or neutral. */
@@ -45,6 +47,7 @@ export type Fact =
   | { kind: "threatens"; piece: PieceType; square: string }
   /** The moved piece now attacks a piece that taking would not win. */
   | { kind: "attacks"; piece: PieceType; square: string; with: PieceType; trade: boolean }
+  | { kind: "tactic"; tactic: Tactic }
   | OpeningFact;
 
 export type Problem =
@@ -66,6 +69,15 @@ export type Problem =
     }
   | { tag: "missed-capture"; piece: PieceType; square: string }
   | { tag: "missed-mate" | "allowed-mate"; moves: number }
+  | {
+      tag: TacticTag;
+      /** allowed: the opponent's reply does it; missed: the engine's move did. */
+      side: "allowed" | "missed";
+      tactic: Tactic;
+      /** The move that makes the tactic, and the position it is played in. */
+      san: string;
+      fen: string;
+    }
   | OpeningProblem;
 
 /** What a line of play does to the material of the side that just moved. */
@@ -90,6 +102,8 @@ export interface MoveExplanation {
     check: boolean;
     mateIn: number | null;
     outcome: Outcome;
+    /** A fork, pin or other shape the better move creates. */
+    tactic: Tactic | null;
     /** The first moves of the engine's line, in standard notation. */
     line: string[];
   } | null;
@@ -188,12 +202,15 @@ function findFacts(input: ExplainInput, played: Move, mover: Color): Fact[] {
     }
   }
 
-  // Enemy pieces we could not win before and can win now.
+  // Enemy pieces we could not win before and can win now. A threat made by
+  // a piece that is about to be taken itself is not a threat.
+  const movedIsLost = threatValue(move.fen, move.to, opponent) > 0;
   const threats = piecesOf(move.fen, opponent)
     .filter(
       (enemy) =>
         threatValue(move.fen, enemy.square, mover) > 0 &&
-        exchangeValue(fenBefore, enemy.square) === 0,
+        exchangeValue(fenBefore, enemy.square) === 0 &&
+        !(movedIsLost && attacks(move.fen, move.to, enemy.square, mover)),
     )
     .sort((a, b) => VALUES[b.piece] - VALUES[a.piece])
     .slice(0, 2);
@@ -308,29 +325,24 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const played = replay(fenBefore, playedUci);
   if (!played) return null;
 
-  const facts = findFacts(input, played, mover);
+  let facts = findFacts(input, played, mover);
+  // A fork or pin says more than "threatens the rook", so it replaces it.
+  const tactics = tacticsOf(played).slice(0, 2);
+  const aimedAt = new Set(tactics.flatMap(targetSquares));
+  facts = facts.filter(
+    (fact) => !((fact.kind === "threatens" || fact.kind === "attacks") && aimedAt.has(fact.square)),
+  );
+  facts.push(...tactics.map((tactic): Fact => ({ kind: "tactic", tactic })));
   const inOpening = input.phase === "opening";
   const forOpening = openingFacts(fenBefore, move, played, mover);
   // Castling is worth a word in any phase; the rest only in the opening.
   if (!played.san.endsWith("#")) {
     facts.push(...forOpening.filter((fact) => inOpening || fact.kind === "castles"));
   }
+  // "Attacks a defended piece" is only worth saying when nothing else is.
+  const minor = (fact: Fact) => fact.kind === "attacks" && !fact.trade;
+  if (facts.some((fact) => !minor(fact))) facts = facts.filter((fact) => !minor(fact));
   const weak = WEAK.has(report.class);
-  // Losing material comes first; an opening rule is named only when nothing
-  // more concrete explains the weak move.
-  const problem: Problem | null = weak
-    ? (findProblem(input, played, mover) ??
-      (input.phase && input.phase !== "endgame"
-        ? openingProblem({
-            fenBefore,
-            move,
-            played,
-            mover,
-            history: input.history ?? [],
-            inOpening,
-          })
-        : null))
-    : null;
 
   const bestLine = evalBefore.lines[0]?.pv ?? [];
   const bestOutcome = outcomeOf(fenBefore, bestLine, mover);
@@ -345,8 +357,47 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const worse = playedOutcome.net < 0 && playedOutcome.net < bestOutcome.net;
   const consequence = worse && (weak || playedOutcome.net <= -2) ? playedOutcome : null;
 
-  let better: MoveExplanation["better"] = null;
   const best = report.best && report.class !== "best" ? replay(fenBefore, report.best) : null;
+  const bestTactic = best ? (tacticsOf(best)[0] ?? null) : null;
+
+  // Losing material comes first, then a tactic the engine's line really
+  // uses; an opening rule is named only when nothing more concrete explains
+  // the weak move.
+  let problem: Problem | null = weak ? findProblem(input, played, mover) : null;
+  if (weak && !problem) {
+    const replyUci = evalAfter.lines[0]?.pv[0];
+    const reply = replyUci ? replay(move.fen, replyUci) : null;
+    const allowed = reply && worse ? tacticsOf(reply)[0] : undefined;
+    if (reply && allowed) {
+      problem = {
+        tag: TACTIC_TAGS[allowed.kind],
+        side: "allowed",
+        tactic: allowed,
+        san: reply.san,
+        fen: move.fen,
+      };
+    } else if (best && bestTactic && bestOutcome.net > 0 && bestOutcome.net > playedOutcome.net) {
+      problem = {
+        tag: TACTIC_TAGS[bestTactic.kind],
+        side: "missed",
+        tactic: bestTactic,
+        san: best.san,
+        fen: fenBefore,
+      };
+    }
+  }
+  if (weak && !problem && input.phase && input.phase !== "endgame") {
+    problem = openingProblem({
+      fenBefore,
+      move,
+      played,
+      mover,
+      history: input.history ?? [],
+      inOpening,
+    });
+  }
+
+  let better: MoveExplanation["better"] = null;
   if (best) {
     better = {
       san: best.san,
@@ -354,6 +405,7 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       check: best.san.endsWith("+"),
       mateIn: mateFor(positionScore(evalBefore), mover),
       outcome: bestOutcome,
+      tactic: bestTactic,
       line: lineToSan(fenBefore, bestLine, 5),
     };
   }

@@ -80,6 +80,12 @@ nhập thành, hoặc khi lượng quân trên bàn giảm tới ngưỡng trung
 
 ### Chiến thuật
 
+Năm dòng `fork`, `pin`, `skewer`, `discovered-attack`, `trapped-piece` đã có
+trong code từ M5c-1 (src/lib/explain/tactics.ts). Code chỉ nhận hình trên bàn
+cờ; lỗi "dính đòn" hay "bỏ lỡ đòn" chỉ được nêu khi dòng của engine dùng đúng
+đòn đó và có chênh lệch quân. Chưa nhận ra: đòn cần nước chuẩn bị, ghim lên
+tốt, và đánh đôi mà mục tiêu chỉ là tốt. Các dòng còn lại chưa làm.
+
 | Tag | Dấu hiệu code kiểm tra | Nguyên tắc | Câu tự hỏi | Bậc | Gốc |
 |---|---|---|---|---|---|
 | `fork` | một nước tấn công hai mục tiêu (vua, quân, ô chiếu hết) mà đối thủ không cứu được cả hai; bỏ lỡ hoặc dính phải | Hai mục tiêu cùng lúc thì chỉ cứu được một | "Có nước nào đánh hai chỗ một lúc không?" | A | S2 |

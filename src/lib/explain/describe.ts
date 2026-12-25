@@ -5,6 +5,7 @@ import type { Color } from "@/lib/chess/game";
 import { strings } from "@/lib/strings";
 import type { PieceType } from "./board";
 import type { Fact, LessonTag, MoveExplanation, Outcome, Problem } from "./explainMove";
+import type { Tactic } from "./tactics";
 import { showLine, showMove, type MoveStyle } from "./words";
 
 const s = strings.explain;
@@ -45,6 +46,52 @@ function countWord(count: number): string {
   return ["no", "one", "two", "three", "four"][count] ?? String(count);
 }
 
+/** ["k", "r"] -> "the king and the rook"; two of a kind -> "both rooks" */
+function theList(pieces: readonly PieceType[]): string {
+  if (pieces.length === 2 && pieces[0] === pieces[1]) return `both ${s.plurals[pieces[0]]}`;
+  const parts = pieces.map((piece) => `the ${s.pieces[piece]}`);
+  if (parts.length <= 1) return parts[0] ?? "";
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/** What a tactic does, as a verb phrase: "forks the king and the rook with the knight". */
+function tacticPhrase(tactic: Tactic): string {
+  const t = s.tactics;
+  switch (tactic.kind) {
+    case "fork":
+      return fill(t.fork, {
+        targets: theList(tactic.targets.map((target) => target.piece)),
+        by: s.pieces[tactic.by],
+      });
+    case "pin":
+      return fill(t.pin, {
+        pinned: s.pieces[tactic.pinned.piece],
+        square: tactic.pinned.square,
+        behind: s.pieces[tactic.behind.piece],
+      });
+    case "skewer":
+      return fill(t.skewer, {
+        front: s.pieces[tactic.front.piece],
+        behind: s.pieces[tactic.behind.piece],
+      });
+    case "discovered":
+      return tactic.target.piece === "k"
+        ? fill(t.discoveredCheck, { by: s.pieces[tactic.by] })
+        : fill(t.discovered, {
+            by: s.pieces[tactic.by],
+            target: s.pieces[tactic.target.piece],
+            square: tactic.target.square,
+          });
+    case "trapped":
+      return fill(t.trapped, {
+        piece: s.pieces[tactic.piece.piece],
+        square: tactic.piece.square,
+      });
+  }
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function factText(fact: Fact): string {
   switch (fact.kind) {
     case "mate":
@@ -71,6 +118,8 @@ function factText(fact: Fact): string {
       if (!fact.trade) return fill(s.facts.attacksDefended, values);
       return fill(fact.piece === fact.with ? s.facts.tradeSame : s.facts.tradeOther, values);
     }
+    case "tactic":
+      return `${capital(tacticPhrase(fact.tactic))}.`;
     case "castles":
       return s.facts.castles;
     case "develops":
@@ -82,7 +131,7 @@ function factText(fact: Fact): string {
   }
 }
 
-function problemText(problem: Problem): string {
+function problemText(problem: Problem, style: MoveStyle): string {
   switch (problem.tag) {
     case "hanging-piece":
       return fill(s.problems[problem.how], {
@@ -107,6 +156,17 @@ function problemText(problem: Problem): string {
     case "missed-mate":
     case "allowed-mate":
       return fill(s.problems[problem.tag], { moves: problem.moves });
+    case "fork":
+    case "pin":
+    case "skewer":
+    case "discovered-attack":
+    case "trapped-piece":
+      return problem.side === "missed"
+        ? fill(s.tactics.missed, { name: s.tactics.names[problem.tag] })
+        : fill(s.tactics.allowed, {
+            san: showMove(problem.fen, problem.san, style),
+            phrase: tacticPhrase(problem.tactic),
+          });
     case "lost-castling":
     case "late-castling":
     case "opening-center":
@@ -164,7 +224,7 @@ export function describeMove(
 
   const happened = facts.map(factText);
   if (happened.length === 0) happened.push(s.facts.quiet);
-  if (problem) happened.push(problemText(problem));
+  if (problem) happened.push(problemText(problem, style));
   const cost = consequence ? consequenceText(fenBefore, consequence, mover, style) : null;
   if (cost) happened.push(explanation.weak ? cost : `${cost} ${s.consequence.stillFine}`);
 
@@ -186,6 +246,9 @@ export function describeMove(
             square: better.capture.square,
           }),
         );
+      }
+      if (better.tactic) {
+        betterText.push(fill(s.tactics.better, { phrase: tacticPhrase(better.tactic) }));
       }
       // Do not repeat "wins a bishop" right after "takes the bishop".
       const onlyTheCapture =

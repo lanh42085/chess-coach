@@ -198,6 +198,26 @@ export const strings = {
         "This side has {mine} knights and bishops out, the opponent has {theirs}, and this move does not bring out another.",
       "opening-center": "This side has no pawn in the centre, and this move does nothing about it.",
     },
+    // Verb phrases, used as "Forks ...", "This allows Nc2+, which forks ..."
+    // and "It forks ...".
+    tactics: {
+      fork: "forks {targets} with the {by}",
+      pin: "pins the {pinned} on {square} to the {behind}",
+      skewer: "skewers the {front} and the {behind} behind it",
+      discovered: "uncovers an attack by the {by} on the {target} on {square}",
+      discoveredCheck: "uncovers a check by the {by}",
+      trapped: "attacks the {piece} on {square}, which has no safe square",
+      allowed: "This allows {san}, which {phrase}.",
+      missed: "This misses {name}.",
+      better: "It {phrase}.",
+      names: {
+        fork: "a fork",
+        pin: "a pin",
+        skewer: "a skewer",
+        "discovered-attack": "a discovered attack",
+        "trapped-piece": "the chance to trap a piece",
+      },
+    },
     consequence: {
       lost: "After {line}, {side} has lost {lost}.",
       traded: "After {line}, {side} has given up {lost} for {won}.",
@@ -282,6 +302,30 @@ export const strings = {
       "opening-center": {
         principle: "Start by taking or controlling the centre.",
         question: "Does this move help me in the centre?",
+      },
+      fork: {
+        principle: "A move that attacks two things at once wins one of them: only one can be saved.",
+        question: "Can one move hit two things at once, for me or for them?",
+      },
+      pin: {
+        principle:
+          "Two pieces on one line invite a pin: the front one cannot move without losing the one behind.",
+        question: "Which pieces are standing on the same line?",
+      },
+      skewer: {
+        principle:
+          "A valuable piece in front of another on one line can be attacked through: it steps aside and the one behind falls.",
+        question: "What stands behind this piece on the same line?",
+      },
+      "discovered-attack": {
+        principle:
+          "A piece standing in front of your rook, bishop or queen is a loaded gun: when it moves, the one behind attacks.",
+        question: "Which of my pieces is waiting behind another one?",
+      },
+      "trapped-piece": {
+        principle:
+          "A piece with few squares to go to is a target, and a piece that goes deep needs a way back.",
+        question: "Which squares can this piece still run to?",
       },
     },
   },
