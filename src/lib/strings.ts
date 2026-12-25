@@ -171,6 +171,15 @@ export const strings = {
       attacksDefended: "Attacks the {piece} on {square}, which is defended.",
       intermezzo: "An in-between move: the capture on {square} can wait.",
       luft: "Gives the king an escape square.",
+      mateShapes: {
+        "lure-defender":
+          "A sacrifice that pulls away the {piece} that was stopping the mate: checkmate follows.",
+        "pawn-cover-sac": "Gives up the {piece} for a pawn next to the king: checkmate follows.",
+        "back-rank": "Leads to checkmate on the back rank.",
+      },
+      openFile: "Puts the rook on the open {file}-file.",
+      seventh: "Puts the rook on the seventh rank.",
+      outpost: "Puts the knight on a strong square: no pawn can chase it away.",
       castles: "Castles: the king is safer and the rook comes into play.",
       develops: "Brings the {piece} into the game.",
       centre: "Puts a pawn in the centre.",
@@ -202,6 +211,19 @@ export const strings = {
         "This pawn was part of the wall in front of the king, and a pawn cannot go back.",
       "king-in-center":
         "Their king is still in the middle, and the engine's move opens the centre against it.",
+      "pawn-grab":
+        "The queen goes off to take a pawn on the wing while {home} knights and bishops are still at home.",
+      doubled: "This leaves doubled pawns on the {where}-file.",
+      isolated: "This leaves the pawn on {where} isolated: no pawn of its own can protect it.",
+      avoided:
+        "This side is well ahead in material, and the engine trades pieces here: each trade makes the lead count for more.",
+      offered:
+        "This side is behind in material, and this trades pieces: each trade makes the defence harder.",
+      "seventh-rank":
+        "The engine's move puts a rook on the seventh rank, where it attacks pawns and shuts in the king.",
+      "open-file": "The {file}-file is open, and the engine's move puts a rook on it.",
+      outpost:
+        "The engine's move puts the knight on {square}, a strong square: no pawn can chase it away.",
       "lost-castling": "After this move the king can no longer castle.",
       "late-castling":
         "The king is still in the middle with a centre file open, and castling was possible.",
@@ -252,9 +274,9 @@ export const strings = {
         "The {piece} leaves the back rank, and that allows checkmate in {moves} there.",
       "lure-defender": {
         allowed:
-          "This allows checkmate in {moves}: a sacrifice pulls away the {piece} that guards the mating square.",
+          "This allows checkmate in {moves}: a sacrifice pulls away the {piece} that was stopping it.",
         missed:
-          "There was a checkmate in {moves}: a sacrifice pulls away the {piece} that guards the mating square.",
+          "There was a checkmate in {moves}: a sacrifice pulls away the {piece} that was stopping it.",
       },
       "pawn-cover-sac": {
         allowed:
@@ -416,8 +438,8 @@ export const strings = {
         question: "What is this piece guarding at home?",
       },
       "lure-defender": {
-        principle: "Find the piece that guards the mating square and pull it away.",
-        question: "Is only one piece guarding that square?",
+        principle: "Find the piece that stops the mate and pull it away.",
+        question: "Is only one piece stopping the mate?",
       },
       "pawn-cover-sac": {
         principle: "Look at every check, also the ones that give up a piece on the pawns around the king.",
@@ -430,6 +452,30 @@ export const strings = {
       "king-in-center": {
         principle: "When their king is still in the middle, open the centre files.",
         question: "Their king has not castled: which file can I open?",
+      },
+      "pawn-grab": {
+        principle: "Do not send the queen after a far-away pawn before your pieces are out.",
+        question: "How many moves does this pawn cost me?",
+      },
+      "pawn-structure": {
+        principle: "A pawn move is for ever: a broken pawn structure cannot be repaired.",
+        question: "Which weakness does this pawn move leave behind?",
+      },
+      "trade-when-ahead": {
+        principle: "Ahead in material: trade pieces. Behind: keep the pieces and trade pawns.",
+        question: "Am I ahead or behind, and who does this trade help?",
+      },
+      "seventh-rank": {
+        principle: "A rook on the seventh rank is what an open file is for.",
+        question: "Can my rook get to the seventh rank?",
+      },
+      "open-file": {
+        principle: "Take the open file first, and only open a file you can hold.",
+        question: "Which file is open, and whose rook is on it?",
+      },
+      outpost: {
+        principle: "A square no enemy pawn can attack is a home for a knight.",
+        question: "Is there a square their pawns can never chase me from?",
       },
       "trapped-piece": {
         principle:

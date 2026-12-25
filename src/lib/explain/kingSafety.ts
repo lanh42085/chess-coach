@@ -33,8 +33,22 @@ function boxedIn(chess: Chess, color: Color): boolean {
   return true;
 }
 
+/** Is `square` on the straight line strictly between `from` and `to`? */
+function isBetween(from: string, to: string, square: string): boolean {
+  const point = (name: string) => [FILES.indexOf(name[0]), Number(name[1])] as const;
+  const [fx, fy] = point(from);
+  const [tx, ty] = point(to);
+  const [sx, sy] = point(square);
+  const straight = fx === tx || fy === ty || Math.abs(fx - tx) === Math.abs(fy - ty);
+  if (!straight) return false;
+  const cross = (tx - fx) * (sy - fy) - (ty - fy) * (sx - fx);
+  const inside =
+    Math.min(fx, tx) <= sx && sx <= Math.max(fx, tx) && Math.min(fy, ty) <= sy && sy <= Math.max(fy, ty);
+  return cross === 0 && inside && square !== from && square !== to;
+}
+
 export type MateShape =
-  /** A sacrifice pulls away `piece`, the guard of the mating square. */
+  /** A sacrifice pulls away `piece`, which guarded the mating square or blocked the way to it. */
   | { kind: "lure-defender"; piece: PieceType }
   /** `piece` (queen or rook) is given up for a pawn next to the king. */
   | { kind: "pawn-cover-sac"; piece: PieceType }
@@ -65,7 +79,7 @@ export function mateShape(fen: string, uciMoves: readonly string[]): MateShape |
       answer.to === first.to &&
       answer.captured &&
       answer.piece !== "k" &&
-      guards.includes(answer.from as Square)
+      (guards.includes(answer.from as Square) || isBetween(mate.from, mate.to, answer.from))
     ) {
       return { kind: "lure-defender", piece: answer.piece };
     }

@@ -134,6 +134,16 @@ nước ăn bằng tốt mở cột d hoặc e. Chưa làm: `king-attack-order`,
 
 ### Chiến lược
 
+Từ M5c-4 (src/lib/explain/strategy.ts) có trong code: `pawn-structure`,
+`trade-when-ahead`, `open-file`, `seventh-rank`, `outpost`, và dòng khai cuộc
+`pawn-grab`. Các dòng này chỉ được nêu khi nước đi yếu mà không có lý do cụ
+thể nào hơn và dòng của engine không mất quân. Giới hạn: `pawn-structure`
+chỉ xét tốt chồng và tốt cô lập do chính nước tốt của mình tạo ra;
+`open-file` chỉ tính cột không còn tốt nào; `outpost` chỉ tính mã ở hàng 5-6
+có tốt mình giữ. Chưa làm vì chưa có dấu hiệu đủ chắc để code nhận ra:
+`bad-bishop`, `worst-piece`, `unused-lead` (khai cuộc); `liquidation` chờ
+bảng tra tàn cuộc ở M5d.
+
 | Tag | Dấu hiệu code kiểm tra | Nguyên tắc | Câu tự hỏi | Bậc | Gốc |
 |---|---|---|---|---|---|
 | `pawn-structure` | nước đi tạo tốt chồng, tốt cô lập cho mình không vì lý do gì; hoặc bỏ lỡ cơ hội làm thế với đối thủ | Nước tốt là vĩnh viễn; cấu trúc hỏng thì không sửa lại được | "Nước tốt này để lại điểm yếu nào?" | B | S3, S4 |

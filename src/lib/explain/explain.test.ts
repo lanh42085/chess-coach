@@ -670,7 +670,7 @@ describe("king safety", () => {
     );
     expect(text.tag).toBe("lure-defender");
     expect(text.happened).toContain(
-      "There was a checkmate in 2: a sacrifice pulls away the knight that guards the mating square.",
+      "There was a checkmate in 2: a sacrifice pulls away the knight that was stopping it.",
     );
   });
 
@@ -715,5 +715,78 @@ describe("king safety", () => {
       phase: "middlegame",
     })!;
     expect(describeMove(fen, explanation).tag).toBe("king-in-center");
+  });
+});
+
+describe("strategy", () => {
+  const quiet = (fen: string, from: string, to: string, best: string, reply = "g8f8") =>
+    explain(fen, from, to, "inaccuracy", best, cp(60, best), cp(0, reply)).text;
+  const good = (fen: string, from: string, to: string) =>
+    explain(fen, from, to, "best", from + to, cp(60, from + to), cp(60)).text.happened;
+
+  it("points at a broken pawn structure", () => {
+    const text = quiet("6k1/8/8/1p6/2PP4/1P6/8/6K1 w - - 0 1", "c4", "b5", "c4c5");
+    expect(text.tag).toBe("pawn-structure");
+    expect(text.happened).toContain("This leaves doubled pawns on the b-file.");
+  });
+
+  it("says to trade pieces when ahead", () => {
+    const text = quiet("3r2k1/4b3/8/8/8/2N5/8/R2R2K1 w - - 0 1", "a1", "b1", "d1d8");
+    expect(text.tag).toBe("trade-when-ahead");
+    expect(text.happened).toContain(
+      "This side is well ahead in material, and the engine trades pieces here: each trade makes the lead count for more.",
+    );
+  });
+
+  it("knows where rooks belong", () => {
+    const open = "6k1/p4ppp/8/8/8/8/P4PPP/R5K1 w - - 0 1";
+    const file = quiet(open, "a2", "a3", "a1d1");
+    expect(file.tag).toBe("open-file");
+    expect(file.happened).toContain("The d-file is open, and the engine's move puts a rook on it.");
+    expect(good(open, "a1", "d1")).toEqual(["Puts the rook on the open d-file."]);
+
+    const seventh = "6k1/p4ppp/8/8/8/8/P4PPP/3R2K1 w - - 0 1";
+    expect(quiet(seventh, "a2", "a3", "d1d7").tag).toBe("seventh-rank");
+    expect(good(seventh, "d1", "d7")).toContain("Puts the rook on the seventh rank.");
+  });
+
+  it("knows a strong square for a knight", () => {
+    const fen = "6k1/p4ppp/8/8/4P3/2N5/P4PPP/6K1 w - - 0 1";
+    const text = quiet(fen, "a2", "a3", "c3d5");
+    expect(text.tag).toBe("outpost");
+    expect(good(fen, "c3", "d5")).toEqual([
+      "Puts the knight on a strong square: no pawn can chase it away.",
+    ]);
+    // With a black pawn on c7 the knight can be chased by ...c6.
+    expect(quiet("6k1/p1p2ppp/8/8/4P3/2N5/P4PPP/6K1 w - - 0 1", "a2", "a3", "c3d5").tag).toBeNull();
+  });
+
+  it("blames a queen that goes pawn hunting in the opening", () => {
+    const fen = "rn1qkbnr/ppp1pppp/8/3p1b2/3P4/1Q6/PPP1PPPP/RNB1KBNR w KQkq - 0 3";
+    const explanation = explainMove({
+      fenBefore: fen,
+      move: playMove(fen, "b3", "b7")!,
+      report: { class: "inaccuracy", loss: 0.12, best: "g1f3" },
+      evalBefore: cp(30, "g1f3"),
+      evalAfter: cp(-40, "b8d7"),
+      phase: "opening",
+    })!;
+    const text = describeMove(fen, explanation);
+    expect(text.tag).toBe("pawn-grab");
+    expect(text.happened).toContain(
+      "The queen goes off to take a pawn on the wing while four knights and bishops are still at home.",
+    );
+  });
+});
+
+describe("a famous finish", () => {
+  it("names the queen sacrifice that lures the knight away", () => {
+    // Morphy's Opera game: 16. Qb8+ Nxb8 17. Rd8#
+    const fen = "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16";
+    const { text } = explain(fen, "b3", "b8", "best", "b3b8", mate(2, "b3b8", "d7b8", "d1d8"), mate(1, "d7b8", "d1d8"));
+    expect(text.happened).toEqual([
+      "Gives check.",
+      "A sacrifice that pulls away the knight that was stopping the mate: checkmate follows.",
+    ]);
   });
 });

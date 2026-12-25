@@ -138,6 +138,16 @@ function factText(fact: Fact): string {
       return fill(s.facts.intermezzo, { square: fact.square });
     case "luft":
       return s.facts.luft;
+    case "mate-shape":
+      return fill(s.facts.mateShapes[fact.shape.kind], {
+        piece: "piece" in fact.shape ? s.pieces[fact.shape.piece] : "",
+      });
+    case "open-file":
+      return fill(s.facts.openFile, { file: fact.file });
+    case "seventh":
+      return s.facts.seventh;
+    case "outpost":
+      return s.facts.outpost;
     case "castles":
       return s.facts.castles;
     case "develops":
@@ -189,7 +199,18 @@ function problemText(problem: Problem, style: MoveStyle): string {
       });
     case "king-shield-pawn":
     case "king-in-center":
+    case "seventh-rank":
       return s.problems[problem.tag];
+    case "pawn-grab":
+      return fill(s.problems[problem.tag], { home: countWord(problem.home) });
+    case "pawn-structure":
+      return fill(s.problems[problem.how], { where: problem.where });
+    case "trade-when-ahead":
+      return s.problems[problem.how];
+    case "open-file":
+      return fill(s.problems[problem.tag], { file: problem.file });
+    case "outpost":
+      return fill(s.problems[problem.tag], { square: problem.square });
     case "fork":
     case "pin":
     case "skewer":

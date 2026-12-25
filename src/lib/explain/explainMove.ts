@@ -27,9 +27,11 @@ import {
   leftBackRank,
   mateShape,
   opensCentre,
+  type MateShape,
 } from "./kingSafety";
 import {
   canStillCastle,
+  minorsAtHome,
   openingFacts,
   openingProblem,
   type OpeningFact,
@@ -47,6 +49,16 @@ import {
   type ShapeTag,
   type Way,
 } from "./defenders";
+import {
+  isPawnGrab,
+  isTrade,
+  knightOutpost,
+  materialLead,
+  rookToOpenFile,
+  rookToSeventh,
+  structureDamage,
+  type Damage,
+} from "./strategy";
 import { tacticsOf, targetSquares } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
@@ -70,6 +82,12 @@ export type LessonTag =
   | "pawn-cover-sac"
   | "king-shield-pawn"
   | "king-in-center"
+  | "pawn-grab"
+  | "pawn-structure"
+  | "trade-when-ahead"
+  | "open-file"
+  | "seventh-rank"
+  | "outpost"
   | OpeningProblem["tag"];
 
 /** Something the move does, good or neutral. */
@@ -87,6 +105,11 @@ export type Fact =
   | { kind: "intermezzo"; square: string }
   /** A pawn move that takes away a back-rank mate. */
   | { kind: "luft" }
+  /** The move starts a forced checkmate that has a name. */
+  | { kind: "mate-shape"; shape: MateShape }
+  | { kind: "open-file"; file: string }
+  | { kind: "seventh" }
+  | { kind: "outpost"; square: string }
   | OpeningFact;
 
 export type Problem =
@@ -115,7 +138,13 @@ export type Problem =
       moves: number;
       piece?: PieceType;
     }
-  | { tag: "king-shield-pawn" | "king-in-center" }
+  | { tag: "king-shield-pawn" | "king-in-center" | "seventh-rank" }
+  | { tag: "pawn-grab"; home: number }
+  | ({ tag: "pawn-structure" } & Damage)
+  /** avoided: ahead and did not trade; offered: behind and traded. */
+  | { tag: "trade-when-ahead"; how: "avoided" | "offered" }
+  | { tag: "open-file"; file: string }
+  | { tag: "outpost"; square: string }
   | {
       tag: ShapeTag;
       /** allowed: the opponent's reply does it; missed: the engine's move did. */
@@ -432,8 +461,21 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const madeLuft =
     played.piece === "p" && backRankThreat(fenBefore, mover) && !backRankThreat(move.fen, mover);
   if (madeLuft) facts.push({ kind: "luft" });
+  // Where a rook or knight belongs, when the move puts it there.
+  const playedFile = mated ? null : rookToOpenFile(played);
+  const playedPost = mated ? null : knightOutpost(played);
+  if (playedFile) facts.push({ kind: "open-file", file: playedFile });
+  if (!mated && rookToSeventh(played)) facts.push({ kind: "seventh" });
+  if (playedPost) facts.push({ kind: "outpost", square: playedPost });
   const ownShape = !mated && playedOutcome.net > 0 ? lineShape(fenBefore, [playedUci, ...replyLine]) : null;
-  if (ownShape && tactics.length === 0) facts.push({ kind: "tactic", tactic: ownShape });
+  if (ownShape && tactics.length === 0) {
+    // "Takes the guard of the pawn" already says the pawn is now in danger.
+    const prize = ownShape.kind === "overloaded" ? ownShape.second.square : ownShape.target.square;
+    facts = facts.filter((fact) => !(fact.kind === "threatens" && fact.square === prize));
+    facts.push({ kind: "tactic", tactic: ownShape });
+  }
+  const ownMate = mated ? null : mateShape(fenBefore, [playedUci, ...replyLine]);
+  if (ownMate) facts.push({ kind: "mate-shape", shape: ownMate });
   const taken = input.previous?.san.includes("x") ? input.previous.to : null;
   const couldTakeBack =
     taken !== null &&
@@ -513,6 +555,11 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   if (weak && !problem && isShieldPawn(played) && !madeLuft) {
     problem = { tag: "king-shield-pawn" };
   }
+  // The queen runs off after a pawn while the other pieces wait at home.
+  const home = minorsAtHome(fenBefore, mover);
+  if (weak && !problem && inOpening && isPawnGrab(played) && home >= 2) {
+    problem = { tag: "pawn-grab", home };
+  }
   if (weak && !problem && input.phase && input.phase !== "endgame") {
     problem = openingProblem({
       fenBefore,
@@ -535,6 +582,26 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   );
   if (weak && !problem && worse && reply && active) {
     problem = { tag: "temptation", san: reply.san, fen: move.fen };
+  }
+  // Strategy comes last: only for a weak move that loses nothing concrete.
+  if (weak && !problem && !worse && best) {
+    const lead = materialLead(fenBefore, mover);
+    const damage = played.piece === "p" ? structureDamage(played) : null;
+    const bestFile = rookToOpenFile(best);
+    const bestPost = knightOutpost(best);
+    if (lead >= 3 && isTrade(best) && !played.captured) {
+      problem = { tag: "trade-when-ahead", how: "avoided" };
+    } else if (lead <= -3 && isTrade(played) && !best.captured) {
+      problem = { tag: "trade-when-ahead", how: "offered" };
+    } else if (damage && !structureDamage(best)) {
+      problem = { tag: "pawn-structure", ...damage };
+    } else if (rookToSeventh(best) && !rookToSeventh(played)) {
+      problem = { tag: "seventh-rank" };
+    } else if (bestFile && !playedFile) {
+      problem = { tag: "open-file", file: bestFile };
+    } else if (bestPost && !playedPost) {
+      problem = { tag: "outpost", square: bestPost };
+    }
   }
 
   let better: MoveExplanation["better"] = null;
