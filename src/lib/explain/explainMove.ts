@@ -2,9 +2,10 @@
 // (if the engine says it is weak), and what the better move would achieve.
 // Everything here is computed from the board and the engine's lines; the
 // wording lives in ./describe.ts.
-import { Chess, type Move } from "chess.js";
+import { Chess, type Move, type Square } from "chess.js";
 import { moveToUci, positionScore } from "@/lib/analysis/classify";
 import { lineToSan } from "@/lib/analysis/lines";
+import { winningChancesFor } from "@/lib/analysis/winChance";
 import type { MoveReport, PositionEval, Score } from "@/lib/analysis/types";
 import { turnOf, type Color, type PlayedMove } from "@/lib/chess/game";
 import {
@@ -105,6 +106,12 @@ export type Fact =
   | { kind: "intermezzo"; square: string }
   /** A pawn move that takes away a back-rank mate. */
   | { kind: "luft" }
+  /** The answer to a check, when it is not a capture. */
+  | { kind: "out-of-check"; how: "moves" | "blocks" }
+  /** A sound move that leaves the moved piece to be taken. */
+  | { kind: "sacrifice"; piece: PieceType }
+  /** If the opponent does nothing, the next move is checkmate. */
+  | { kind: "mate-threat" }
   /** The move starts a forced checkmate that has a name. */
   | { kind: "mate-shape"; shape: MateShape }
   | { kind: "open-file"; file: string }
@@ -186,6 +193,8 @@ export interface MoveExplanation {
     check: boolean;
     mateIn: number | null;
     outcome: Outcome;
+    /** False when the engine's score does not back up the material count. */
+    backed: boolean;
     /** A fork, pin or other shape the better move creates. */
     tactic: Shape | null;
     /** The first moves of the engine's line, in standard notation. */
@@ -207,6 +216,8 @@ export interface ExplainInput {
   phase?: Phase;
 }
 
+/** How many half-moves of the engine's line the reader is shown. */
+const SHOWN_PLIES = 5;
 const WEAK = new Set(["inaccuracy", "mistake", "blunder"]);
 /** Forced mates longer than this are not something to blame a player for. */
 const MATE_HORIZON = 3;
@@ -269,21 +280,41 @@ function findFacts(input: ExplainInput, played: Move, mover: Color): Fact[] {
       recapture: Boolean(previous && previous.to === move.to && previous.san.includes("x")),
     });
   }
-  if (played.san.endsWith("+")) facts.push({ kind: "check" });
+  const givesCheck = played.san.endsWith("+");
+  if (givesCheck) facts.push({ kind: "check" });
   if (played.san.endsWith("#")) return facts;
+  // Answering a check: say how, unless "captures" already said it.
+  const wasInCheck = new Chess(fenBefore).isCheck();
+  if (wasInCheck && !played.captured) {
+    facts.push({ kind: "out-of-check", how: played.piece === "k" ? "moves" : "blocks" });
+  }
+
+  // The position before the move without the piece that was just taken:
+  // a danger that came only from that piece was not "escaped" or "defended".
+  let withoutTaken: string | null = null;
+  if (played.captured && !played.flags.includes("e")) {
+    const board = new Chess(fenBefore);
+    board.remove(move.to as Square);
+    withoutTaken = board.fen();
+  }
 
   // The moved piece was in danger and no longer is.
   if (
     played.piece !== "k" &&
     threatValue(fenBefore, move.from, opponent) > 0 &&
-    threatValue(move.fen, move.to, opponent) === 0
+    threatValue(move.fen, move.to, opponent) === 0 &&
+    !(withoutTaken && threatValue(withoutTaken, move.from, opponent) === 0)
   ) {
     facts.push({ kind: "escapes", piece: played.piece });
   }
 
   // Another piece of ours was in danger and the moved piece now guards it.
+  // After a check the opponent cannot take anything yet, so nothing can be
+  // called defended.
   for (const own of piecesOf(move.fen, mover)) {
+    if (givesCheck) break;
     if (own.square === move.to) continue;
+    if (withoutTaken && threatValue(withoutTaken, own.square, opponent) === 0) continue;
     if (
       threatValue(fenBefore, own.square, opponent) > 0 &&
       threatValue(move.fen, own.square, opponent) === 0 &&
@@ -301,6 +332,8 @@ function findFacts(input: ExplainInput, played: Move, mover: Color): Fact[] {
       (enemy) =>
         threatValue(move.fen, enemy.square, mover) > 0 &&
         exchangeValue(fenBefore, enemy.square) === 0 &&
+        // Getting out of check makes old threats legal again, not new.
+        !(wasInCheck && !attacks(move.fen, move.to, enemy.square, mover)) &&
         !(movedIsLost && attacks(move.fen, move.to, enemy.square, mover)),
     )
     .sort((a, b) => VALUES[b.piece] - VALUES[a.piece])
@@ -408,6 +441,34 @@ function findProblem(input: ExplainInput, played: Move, mover: Color): Problem |
   return null;
 }
 
+/**
+ * What the opponent really wins by taking the piece on `square`: the value
+ * of the exchange there, less the most the mover can take straight back
+ * anywhere on the board. A piece guarded by a pin or a counter-blow is not
+ * a sacrifice.
+ */
+function sacrificed(fen: string, square: string, mover: Color): number {
+  const price = threatValue(fen, square, other(mover));
+  if (price <= 0) return 0;
+  const taking = new Chess(fen)
+    .moves({ verbose: true })
+    .filter((option) => option.to === square && option.captured)
+    .sort((a, b) => VALUES[a.piece] - VALUES[b.piece])[0];
+  if (!taking) return 0;
+  const back = Math.max(
+    0,
+    ...piecesOf(taking.after, other(mover)).map((enemy) => exchangeValue(taking.after, enemy.square)),
+  );
+  return price - back;
+}
+
+/** Does the engine's score agree that `color` ends about `lead` points up? */
+function backsUp(score: Score | null, color: Color, lead: number): boolean {
+  if (!score) return false;
+  const expected = 2 / (1 + Math.exp(-0.00368208 * Math.min(lead - 0.25, 10) * 100)) - 1;
+  return winningChancesFor(score, color) >= expected;
+}
+
 /** Everything there is to say about one move, as data. */
 export function explainMove(input: ExplainInput): MoveExplanation | null {
   const { fenBefore, move, report, evalBefore, evalAfter } = input;
@@ -430,13 +491,17 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   if (!played.san.endsWith("#")) {
     facts.push(...forOpening.filter((fact) => inOpening || fact.kind === "castles"));
   }
-  // "Attacks a defended piece" is only worth saying when nothing else is.
-  const minor = (fact: Fact) => fact.kind === "attacks" && !fact.trade;
+  // "Attacks a defended piece" is only worth saying when nothing else is,
+  // and an offer to trade is not worth adding to a capture.
+  const tookSomething = facts.some((fact) => fact.kind === "capture");
+  const minor = (fact: Fact) => fact.kind === "attacks" && (!fact.trade || tookSomething);
   if (facts.some((fact) => !minor(fact))) facts = facts.filter((fact) => !minor(fact));
   const weak = WEAK.has(report.class);
 
   const bestLine = evalBefore.lines[0]?.pv ?? [];
-  const bestOutcome = outcomeOf(fenBefore, bestLine, mover);
+  // Count only the moves the reader is shown, so "it wins a rook" can be
+  // checked against the line on screen.
+  const bestOutcome = outcomeOf(fenBefore, bestLine.slice(0, SHOWN_PLIES), mover);
   const playedOutcome = outcomeOf(
     fenBefore,
     [playedUci, ...(evalAfter.lines[0]?.pv ?? [])],
@@ -446,9 +511,17 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   // A move the engine accepts can still throw away a lot of material when
   // the game is already decided; that is worth saying too.
   const worse = playedOutcome.net < 0 && playedOutcome.net < bestOutcome.net;
-  const consequence = worse && (weak || playedOutcome.net <= -2) ? playedOutcome : null;
+  // A move the engine accepts only "throws material away" when the mover is
+  // still clearly winning afterwards; for a best move there was no choice.
+  const scoreAfter = positionScore(evalAfter);
+  const stillWinning = scoreAfter !== null && winningChancesFor(scoreAfter, mover) >= 0.5;
+  const gaveAway = report.class !== "best" && stillWinning && playedOutcome.net <= -2;
+  const consequence = worse && (weak || gaveAway) ? playedOutcome : null;
 
-  const best = report.best && report.class !== "best" ? replay(fenBefore, report.best) : null;
+  const best =
+    report.best && report.class !== "best" && !played.san.endsWith("#")
+      ? replay(fenBefore, report.best)
+      : null;
   const replyLine = evalAfter.lines[0]?.pv ?? [];
   const reply = replyLine[0] ? replay(move.fen, replyLine[0]) : null;
   const bestShape: Shape | null = best
@@ -461,6 +534,10 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const madeLuft =
     played.piece === "p" && backRankThreat(fenBefore, mover) && !backRankThreat(move.fen, mover);
   if (madeLuft) facts.push({ kind: "luft" });
+  // A quiet move after which the next move would be checkmate.
+  const freeMove = mated ? null : passTurn(move.fen);
+  const matesNext = (fen: string) => new Chess(fen).moves().some((san) => san.endsWith("#"));
+  if (freeMove && matesNext(freeMove) && !matesNext(fenBefore)) facts.push({ kind: "mate-threat" });
   // Where a rook or knight belongs, when the move puts it there.
   const playedFile = mated ? null : rookToOpenFile(played);
   const playedPost = mated ? null : knightOutpost(played);
@@ -476,6 +553,17 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   }
   const ownMate = mated ? null : mateShape(fenBefore, [playedUci, ...replyLine]);
   if (ownMate) facts.push({ kind: "mate-shape", shape: ownMate });
+  // A sound move that leaves the moved piece to be taken is a sacrifice.
+  // In a lost position, shedding a piece is not a sacrifice.
+  const sound =
+    !weak && reply !== null && scoreAfter !== null && winningChancesFor(scoreAfter, mover) > -0.2;
+  if (sound && !mated && !ownMate && played.piece !== "k") {
+    const given = sacrificed(move.fen, move.to, mover) - (played.captured ? VALUES[played.captured] : 0);
+    if (given >= (played.piece === "p" ? 1 : 2)) {
+      facts = facts.filter((fact) => fact.kind !== "attacks");
+      facts.push({ kind: "sacrifice", piece: played.promotion ?? played.piece });
+    }
+  }
   const taken = input.previous?.san.includes("x") ? input.previous.to : null;
   const couldTakeBack =
     taken !== null &&
@@ -593,7 +681,7 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       problem = { tag: "trade-when-ahead", how: "avoided" };
     } else if (lead <= -3 && isTrade(played) && !best.captured) {
       problem = { tag: "trade-when-ahead", how: "offered" };
-    } else if (damage && !structureDamage(best)) {
+    } else if (damage && !structureDamage(best) && (!played.captured || played.captured === "p")) {
       problem = { tag: "pawn-structure", ...damage };
     } else if (rookToSeventh(best) && !rookToSeventh(played)) {
       problem = { tag: "seventh-rank" };
@@ -612,8 +700,9 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       check: best.san.endsWith("+"),
       mateIn: mateFor(positionScore(evalBefore), mover),
       outcome: bestOutcome,
+      backed: backsUp(positionScore(evalBefore), mover, materialLead(fenBefore, mover) + bestOutcome.net),
       tactic: bestShape,
-      line: lineToSan(fenBefore, bestLine, 5),
+      line: lineToSan(fenBefore, bestLine, SHOWN_PLIES),
     };
   }
   return { mover, weak, facts, problem, consequence, better };

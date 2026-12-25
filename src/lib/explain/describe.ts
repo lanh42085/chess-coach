@@ -138,6 +138,12 @@ function factText(fact: Fact): string {
       return fill(s.facts.intermezzo, { square: fact.square });
     case "luft":
       return s.facts.luft;
+    case "out-of-check":
+      return s.facts.outOfCheck[fact.how];
+    case "sacrifice":
+      return fill(s.facts.sacrifice, { piece: s.pieces[fact.piece] });
+    case "mate-threat":
+      return s.facts.mateThreat;
     case "mate-shape":
       return fill(s.facts.mateShapes[fact.shape.kind], {
         piece: "piece" in fact.shape ? s.pieces[fact.shape.piece] : "",
@@ -329,7 +335,7 @@ export function describeMove(
         better.capture !== null &&
         better.outcome.won.length === 1 &&
         better.outcome.won[0] === better.capture.piece;
-      if (better.outcome.net > 0 && better.outcome.won.length > 0 && !onlyTheCapture) {
+      if (better.backed && better.outcome.net > 0 && better.outcome.won.length > 0 && !onlyTheCapture) {
         betterText.push(fill(s.better.wins, { won: listPieces(better.outcome.won) }));
       } else if (consequence && better.outcome.net === 0) {
         betterText.push(s.better.keeps);

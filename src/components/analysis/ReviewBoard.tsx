@@ -98,6 +98,9 @@ export function ReviewBoard({
   // Showing the better move steps back one move first; this remembers which
   // move of the game to return to afterwards.
   const [returnPly, setReturnPly] = useState<number | null>(null);
+  // Tried moves after the one on screen, kept so stepping back inside a
+  // tried line does not throw the rest of it away.
+  const [tail, setTail] = useState<PlayedMove[]>([]);
   // The engine's line being shown move by move; "Next move" follows it for
   // as long as the tried moves are still the start of this line.
   const [guide, setGuide] = useState<PlayedMove[]>([]);
@@ -212,6 +215,16 @@ export function ReviewBoard({
     if (onGuide) setVariation(guide.slice(0, variation.length + 1));
   }, [onGuide, guide, variation.length]);
 
+  /** Show the tried line up to move `count`, keeping the moves after it. */
+  const showTried = useCallback(
+    (count: number) => {
+      const all = [...variation, ...tail];
+      setVariation(all.slice(0, count));
+      setTail(all.slice(count));
+    },
+    [variation, tail],
+  );
+
   const destinations = useMemo(
     () => (gameOver ? new Map<string, string[]>() : legalDestinations(fen)),
     [fen, gameOver],
@@ -230,6 +243,7 @@ export function ReviewBoard({
   const goTo = useCallback(
     (target: number) => {
       setVariation([]);
+      setTail([]);
       setReturnPly(null);
       setGuide([]);
       setPly(Math.max(0, Math.min(moves.length, target)));
@@ -247,9 +261,13 @@ export function ReviewBoard({
       // Playing the game's own next move just steps forward.
       const next = moves[ply];
       if (!inVariation && next && next.san === move.san) setPly(ply + 1);
-      else setVariation([...variation, move]);
+      else if (tail[0]?.san === move.san) showTried(variation.length + 1);
+      else {
+        setVariation([...variation, move]);
+        setTail([]);
+      }
     },
-    [fen, moves, ply, inVariation, variation],
+    [fen, moves, ply, inVariation, variation, tail, showTried],
   );
 
   const handleBoardMove = useCallback(
@@ -267,11 +285,12 @@ export function ReviewBoard({
         event.preventDefault();
         // Inside a tried line, "back" takes back one tried move first.
         if (inVariation && variation.length === 1 && returnPly !== null) goTo(returnPly);
-        else if (inVariation) setVariation(variation.slice(0, -1));
+        else if (inVariation) showTried(variation.length - 1);
         else goTo(ply - 1);
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        if (inVariation) nextGuideMove();
+        if (inVariation && tail.length > 0) showTried(variation.length + 1);
+        else if (inVariation) nextGuideMove();
         else goTo(ply + 1);
       } else if (event.key === "Home") {
         event.preventDefault();
@@ -283,7 +302,18 @@ export function ReviewBoard({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ply, moves.length, goTo, inVariation, variation, returnPly, pendingPromotion, nextGuideMove]);
+  }, [
+    ply,
+    moves.length,
+    goTo,
+    inVariation,
+    variation,
+    tail,
+    showTried,
+    returnPly,
+    pendingPromotion,
+    nextGuideMove,
+  ]);
 
   // ---- What to say about the move just played ---------------------------
   const report = !inVariation && ply > 0 ? reports[ply - 1] : null;
@@ -367,6 +397,7 @@ export function ReviewBoard({
       const kept = variation.slice(0, -1);
       setGuide([...kept, ...line]);
       setVariation([...kept, line[0]]);
+      setTail([]);
     } else if (report) {
       const line = lineFrom(fens[ply - 1], evals[ply - 1]?.lines[0]?.pv ?? []);
       if (line.length === 0) return;
@@ -374,6 +405,7 @@ export function ReviewBoard({
       setPly(ply - 1);
       setGuide(line);
       setVariation([line[0]]);
+      setTail([]);
     }
   };
 
@@ -463,12 +495,28 @@ export function ReviewBoard({
                     </span>
                   )}
                 </p>
-                <p className="mt-1 max-h-24 overflow-y-auto">
-                  {showLine(
-                    fens[ply],
-                    variation.map((move) => move.san),
-                    moveStyle,
-                  )}
+                {/* Every tried move is a button: click one to read its note */}
+                <p className="mt-1 flex max-h-24 flex-wrap gap-x-1 gap-y-0.5 overflow-y-auto">
+                  {[...variation, ...tail].map((move, index, all) => {
+                    const shown = index === variation.length - 1;
+                    return (
+                      <button
+                        key={`${index}-${move.san}`}
+                        type="button"
+                        aria-current={shown ? "step" : undefined}
+                        onClick={() => showTried(index + 1)}
+                        className={`rounded px-1 ${
+                          shown
+                            ? "bg-accent font-semibold text-background"
+                            : index < variation.length
+                              ? "hover:bg-line"
+                              : "text-muted hover:bg-line"
+                        }`}
+                      >
+                        {showLine(index === 0 ? fens[ply] : all[index - 1].fen, [move.san], moveStyle)}
+                      </button>
+                    );
+                  })}
                 </p>
                 <button
                   type="button"

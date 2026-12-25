@@ -171,6 +171,9 @@ export const strings = {
       attacksDefended: "Attacks the {piece} on {square}, which is defended.",
       intermezzo: "An in-between move: the capture on {square} can wait.",
       luft: "Gives the king an escape square.",
+      outOfCheck: { moves: "Moves the king out of check.", blocks: "Blocks the check." },
+      sacrifice: "A sacrifice: the {piece} can be taken here.",
+      mateThreat: "Threatens checkmate on the next move.",
       mateShapes: {
         "lure-defender":
           "A sacrifice that pulls away the {piece} that was stopping the mate: checkmate follows.",

@@ -25,8 +25,13 @@ function phaseOfPosition(fen: string): Phase {
   // board()[0] is Black's back rank, board()[7] is White's.
   const onBackRank = (row: (typeof board)[number], color: "w" | "b") =>
     row.filter((cell) => cell && cell.color === color && cell.type !== "k").length;
+  const white = onBackRank(board[7], "w");
+  const black = onBackRank(board[0], "b");
+  // The opening is over when both sides have developed, or when one side
+  // has brought out nearly everything while the other dawdles.
   const developed =
-    onBackRank(board[7], "w") < BACK_RANK_FULL || onBackRank(board[0], "b") < BACK_RANK_FULL;
+    (white < BACK_RANK_FULL && black < BACK_RANK_FULL) ||
+    Math.min(white, black) < BACK_RANK_FULL - 1;
   return developed ? "middlegame" : "opening";
 }
 

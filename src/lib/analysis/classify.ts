@@ -42,7 +42,8 @@ export function classifyMove(
   );
 
   let moveClass: MoveClass = "good";
-  if (best && best === moveToUci(move)) moveClass = "best";
+  // Checkmate cannot be improved on, whichever mate the engine preferred.
+  if ((best && best === moveToUci(move)) || move.san.endsWith("#")) moveClass = "best";
   else moveClass = THRESHOLDS.find(([limit]) => loss >= limit)?.[1] ?? "good";
 
   return { class: moveClass, loss, best };

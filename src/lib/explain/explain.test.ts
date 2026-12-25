@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
+import { classifyMove } from "@/lib/analysis/classify";
 import type { MoveClass, PositionEval } from "@/lib/analysis/types";
 import { START_FEN, playMove, type PlayedMove } from "@/lib/chess/game";
 import { cancelTrades, exchangeValue, passTurn, playLine, threatValue } from "./board";
@@ -416,6 +417,7 @@ describe("basic tactics", () => {
 
   it("names a trapped piece, but not one that can still get away", () => {
     expect(happened("6k1/8/8/1pp5/8/1B6/P1P5/6K1 b - - 0 1", "c5", "c4")).toEqual([
+      "Blocks the check.",
       "Attacks the bishop on b3, which has no safe square.",
     ]);
     expect(happened("6k1/8/8/2pp4/8/1B6/P1P5/6K1 b - - 0 1", "c5", "c4")).toEqual([
@@ -743,7 +745,7 @@ describe("strategy", () => {
     const file = quiet(open, "a2", "a3", "a1d1");
     expect(file.tag).toBe("open-file");
     expect(file.happened).toContain("The d-file is open, and the engine's move puts a rook on it.");
-    expect(good(open, "a1", "d1")).toEqual(["Puts the rook on the open d-file."]);
+    expect(good(open, "a1", "d1")).toEqual(["Threatens checkmate on the next move.", "Puts the rook on the open d-file."]);
 
     const seventh = "6k1/p4ppp/8/8/8/8/P4PPP/3R2K1 w - - 0 1";
     expect(quiet(seventh, "a2", "a3", "d1d7").tag).toBe("seventh-rank");
@@ -788,5 +790,58 @@ describe("a famous finish", () => {
       "Gives check.",
       "A sacrifice that pulls away the knight that was stopping the mate: checkmate follows.",
     ]);
+  });
+});
+
+describe("sentences checked on long games", () => {
+  it("does not call a piece defended when its attacker was just taken", () => {
+    // The queen on b3 attacked both the bishop and the pawn that takes it.
+    const fen = "4k3/8/8/8/2B5/1q6/P7/4K3 w - - 0 1";
+    const { text } = explain(fen, "a2", "b3", "best", "a2b3", cp(900, "a2b3"), cp(900, "e8e7"));
+    expect(text.happened).toEqual(["Captures the queen on b3."]);
+  });
+
+  it("says how a check was answered, and claims no old threat as new", () => {
+    // White could not take the knight while in check; that is not a new threat.
+    const fen = "4r1k1/n7/8/8/8/8/8/R3K3 w - - 0 1";
+    const { text } = explain(fen, "e1", "d1", "best", "e1d1", cp(300, "e1d1"), cp(300, "a7c6"));
+    expect(text.happened).toEqual(["Moves the king out of check."]);
+  });
+
+  it("treats any checkmate as the best move", () => {
+    const fen = "6k1/5ppp/8/8/8/8/8/R3R1K1 w - - 0 1";
+    const move = playMove(fen, "a1", "a8");
+    if (!move) throw new Error("illegal test move");
+    expect(classifyMove(mate(1, "e1e8"), mate(0), move, fen)?.class).toBe("best");
+    const { explanation } = explain(fen, "a1", "a8", "good", "e1e8", mate(1, "e1e8"), mate(0));
+    expect(explanation.better).toBeNull();
+  });
+
+  it("does not talk about lost material after a forced move in a lost game", () => {
+    const fen = "4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1";
+    const lost = explain(fen, "c3", "e4", "best", "c3e4", cp(-300, "c3e4", "d5e4"), cp(-300, "d5e4"));
+    expect(lost.explanation.consequence).toBeNull();
+    expect(lost.text.happened).toEqual(["A quiet move."]);
+  });
+
+  it("calls a sound move that leaves the piece to be taken a sacrifice", () => {
+    const fen = "4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1";
+    const { text } = explain(fen, "c3", "e4", "best", "c3e4", cp(500, "c3e4", "e8e7"), cp(500, "e8e7"));
+    expect(text.happened).toEqual(["A sacrifice: the knight can be taken here."]);
+  });
+
+  it("only says the better move wins material when the engine's score agrees", () => {
+    const fen = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1";
+    const line = ["e1e2", "e8e7", "e4d5"];
+    const agreed = explain(fen, "e1", "d1", "inaccuracy", "e1e2", cp(200, ...line), cp(0, "e8e7"));
+    expect(agreed.text.better).toContain("It wins a pawn.");
+    const doubtful = explain(fen, "e1", "d1", "inaccuracy", "e1e2", cp(0, ...line), cp(0, "e8e7"));
+    expect(doubtful.text.better).not.toContain("It wins a pawn.");
+  });
+
+  it("keeps calling it the opening while one side has barely developed", () => {
+    // Byrne - Fischer 1956 after 6. Qb3: Black still has five pieces at home.
+    const fen = "rnbq1rk1/ppp1ppbp/5np1/3p4/2PP1B2/1QN2N2/PP2PPPP/R3KB1R b KQ - 3 6";
+    expect(phasesOf([fen])).toEqual(["opening"]);
   });
 });
