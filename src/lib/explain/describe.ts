@@ -5,7 +5,7 @@ import type { Color } from "@/lib/chess/game";
 import { strings } from "@/lib/strings";
 import type { PieceType } from "./board";
 import type { Fact, LessonTag, MoveExplanation, Outcome, Problem } from "./explainMove";
-import type { Tactic } from "./tactics";
+import type { Shape } from "./defenders";
 import { showLine, showMove, type MoveStyle } from "./words";
 
 const s = strings.explain;
@@ -55,7 +55,7 @@ function theList(pieces: readonly PieceType[]): string {
 }
 
 /** What a tactic does, as a verb phrase: "forks the king and the rook with the knight". */
-function tacticPhrase(tactic: Tactic): string {
+function tacticPhrase(tactic: Shape): string {
   const t = s.tactics;
   switch (tactic.kind) {
     case "fork":
@@ -82,8 +82,22 @@ function tacticPhrase(tactic: Tactic): string {
             target: s.pieces[tactic.target.piece],
             square: tactic.target.square,
           });
+    case "remove-defender":
+      return fill(t.removeDefender, {
+        defender: s.pieces[tactic.defender.piece],
+        target: s.pieces[tactic.target.piece],
+        square: tactic.target.square,
+      });
+    case "overloaded":
+      return fill(t.overloaded, {
+        first: s.pieces[tactic.first.piece],
+        firstSquare: tactic.first.square,
+        defender: s.pieces[tactic.defender.piece],
+        second: s.pieces[tactic.second.piece],
+        square: tactic.second.square,
+      });
     case "trapped":
-      return fill(t.trapped, {
+      return fill(tactic.pinned ? t.attackPinned : t.trapped, {
         piece: s.pieces[tactic.piece.piece],
         square: tactic.piece.square,
       });
@@ -120,6 +134,8 @@ function factText(fact: Fact): string {
     }
     case "tactic":
       return `${capital(tacticPhrase(fact.tactic))}.`;
+    case "intermezzo":
+      return fill(s.facts.intermezzo, { square: fact.square });
     case "castles":
       return s.facts.castles;
     case "develops":
@@ -161,12 +177,31 @@ function problemText(problem: Problem, style: MoveStyle): string {
     case "skewer":
     case "discovered-attack":
     case "trapped-piece":
+    case "attack-pinned":
+    case "remove-defender":
+    case "overloaded":
       return problem.side === "missed"
         ? fill(s.tactics.missed, { name: s.tactics.names[problem.tag] })
         : fill(s.tactics.allowed, {
             san: showMove(problem.fen, problem.san, style),
             phrase: tacticPhrase(problem.tactic),
           });
+    case "pinned-defender":
+      return fill(s.problems[problem.side === "missed" ? "pinnedMissed" : "pinnedAllowed"], {
+        piece: s.pieces[problem.piece],
+        square: problem.square,
+        guard: s.pieces[problem.guard],
+      });
+    case "intermezzo":
+    case "temptation":
+      return fill(s.problems[problem.tag], { san: showMove(problem.fen, problem.san, style) });
+    case "answer-threat":
+      return fill(s.problems[problem.tag], {
+        piece: s.pieces[problem.piece],
+        square: problem.square,
+        played: s.ways[problem.played],
+        best: s.ways[problem.best],
+      });
     case "lost-castling":
     case "late-castling":
     case "opening-center":

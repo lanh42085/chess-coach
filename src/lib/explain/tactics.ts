@@ -24,7 +24,8 @@ export type Tactic =
   /** The moved piece stepped off a line and `by`, behind it, now attacks. */
   | { kind: "discovered"; by: PieceType; target: PieceAt }
   /** An attacked piece with no safe square to go to. */
-  | { kind: "trapped"; piece: PieceAt };
+  /** `pinned`: it cannot run because it is pinned to its king. */
+  | { kind: "trapped"; piece: PieceAt; pinned: boolean };
 
 /** The lesson tag of each shape, as in content/explanation-principles.md. */
 export const TACTIC_TAGS = {
@@ -161,6 +162,25 @@ function findDiscovered(after: Chess, move: Move, mover: Color): Tactic | null {
   return null;
 }
 
+/** Is the piece on `square` standing between its own king and an enemy long-range piece? */
+export function pinnedToKing(chess: Chess, square: string): boolean {
+  const piece = chess.get(square as Square);
+  if (!piece || piece.type === "k") return false;
+  let king: string | null = null;
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (cell && cell.type === "k" && cell.color === piece.color) king = cell.square;
+    }
+  }
+  if (!king) return false;
+  for (const step of ALL) {
+    const [first, second] = ray(chess, king, step);
+    if (!first || !second || first.square !== square || second.color === piece.color) continue;
+    if (stepsOf(second.piece).some(([f, r]) => f === step[0] && r === step[1])) return true;
+  }
+  return false;
+}
+
 function findTrapped(after: Chess, move: Move, mover: Color): Tactic | null {
   // In check the opponent has other worries; that case is not judged here.
   if (after.isCheck()) return null;
@@ -195,7 +215,9 @@ function findTrapped(after: Chess, move: Move, mover: Color): Tactic | null {
       const gain = escape.captured ? VALUES[escape.captured] : 0;
       return exchangeValue(escape.after, escape.to) - gain > 0;
     });
-    if (noWayOut) return { kind: "trapped", piece: at(piece) };
+    if (noWayOut) {
+      return { kind: "trapped", piece: at(piece), pinned: pinnedToKing(after, piece.square) };
+    }
   }
   return null;
 }

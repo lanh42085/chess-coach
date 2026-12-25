@@ -169,6 +169,7 @@ export const strings = {
       tradeSame: "Attacks the {piece} on {square} and offers to trade {plural}.",
       tradeOther: "Attacks the {piece} on {square} and offers to trade the {with} for it.",
       attacksDefended: "Attacks the {piece} on {square}, which is defended.",
+      intermezzo: "An in-between move: the capture on {square} can wait.",
       castles: "Castles: the king is safer and the rook comes into play.",
       develops: "Brings the {piece} into the game.",
       centre: "Puts a pawn in the centre.",
@@ -188,6 +189,14 @@ export const strings = {
       "missed-capture": "The {piece} on {square} could have been won.",
       "missed-mate": "There was a checkmate in {moves}.",
       "allowed-mate": "This allows checkmate in {moves}.",
+      pinnedMissed:
+        "The {piece} on {square} could have been won: the {guard} that seems to guard it is pinned.",
+      pinnedAllowed:
+        "After this move the {piece} on {square} can be taken: the {guard} that seems to guard it is pinned.",
+      intermezzo: "Taking back at once was not necessary: {san} first was stronger.",
+      "answer-threat":
+        "The {piece} on {square} was under attack. This answers by {played}; {best} was the better way.",
+      temptation: "This looks active, but {san} is a strong answer.",
       "lost-castling": "After this move the king can no longer castle.",
       "late-castling":
         "The king is still in the middle with a centre file open, and castling was possible.",
@@ -207,6 +216,10 @@ export const strings = {
       discovered: "uncovers an attack by the {by} on the {target} on {square}",
       discoveredCheck: "uncovers a check by the {by}",
       trapped: "attacks the {piece} on {square}, which has no safe square",
+      attackPinned: "attacks the {piece} on {square}, which is pinned and cannot move away",
+      removeDefender: "takes the {defender} that was guarding the {target} on {square}",
+      overloaded:
+        "takes the {first} on {firstSquare}: the {defender} cannot guard both it and the {second} on {square}",
       allowed: "This allows {san}, which {phrase}.",
       missed: "This misses {name}.",
       better: "It {phrase}.",
@@ -216,7 +229,17 @@ export const strings = {
         skewer: "a skewer",
         "discovered-attack": "a discovered attack",
         "trapped-piece": "the chance to trap a piece",
+        "attack-pinned": "the chance to attack a pinned piece",
+        "remove-defender": "the chance to take a defender first",
+        overloaded: "a defender with two jobs",
       },
+    },
+    // The four ways to answer an attack, as "-ing" phrases.
+    ways: {
+      run: "moving it away",
+      defend: "defending it",
+      capture: "taking the attacker",
+      block: "blocking the attack",
     },
     consequence: {
       lost: "After {line}, {side} has lost {lost}.",
@@ -321,6 +344,35 @@ export const strings = {
         principle:
           "A piece standing in front of your rook, bishop or queen is a loaded gun: when it moves, the one behind attacks.",
         question: "Which of my pieces is waiting behind another one?",
+      },
+      "attack-pinned": {
+        principle: "A pinned piece cannot run: bring another attacker against it.",
+        question: "Can I add an attacker to the pinned piece?",
+      },
+      "pinned-defender": {
+        principle: "A pinned piece defends nothing.",
+        question: "Can the piece guarding this really move?",
+      },
+      "remove-defender": {
+        principle: "Every defender has a job: find it and make it leave.",
+        question: "Who guards that piece, and can I get rid of it?",
+      },
+      overloaded: {
+        principle: "One piece cannot do two jobs at once.",
+        question: "How many things is this piece guarding?",
+      },
+      intermezzo: {
+        principle: "You do not have to take back at once: a check or a bigger threat can come first.",
+        question: "Is there a stronger move before I take back?",
+      },
+      "answer-threat": {
+        principle:
+          "There are four ways to answer an attack: move away, defend, take the attacker, or block. Look at all four.",
+        question: "Did I look at all four ways?",
+      },
+      temptation: {
+        principle: "Do not trust the first move that looks good: try the opponent's strongest reply.",
+        question: "What is their strongest answer?",
       },
       "trapped-piece": {
         principle:

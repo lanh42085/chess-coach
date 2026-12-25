@@ -84,7 +84,16 @@ Năm dòng `fork`, `pin`, `skewer`, `discovered-attack`, `trapped-piece` đã c�
 trong code từ M5c-1 (src/lib/explain/tactics.ts). Code chỉ nhận hình trên bàn
 cờ; lỗi "dính đòn" hay "bỏ lỡ đòn" chỉ được nêu khi dòng của engine dùng đúng
 đòn đó và có chênh lệch quân. Chưa nhận ra: đòn cần nước chuẩn bị, ghim lên
-tốt, và đánh đôi mà mục tiêu chỉ là tốt. Các dòng còn lại chưa làm.
+tốt, và đánh đôi mà mục tiêu chỉ là tốt.
+
+Từ M5c-2 (src/lib/explain/defenders.ts) có thêm `remove-defender`,
+`pinned-defender`, `attack-pinned`, `overloaded`, `intermezzo`, và hai dòng
+`answer-threat`, `temptation` của bảng thói quen chung. Giới hạn:
+`remove-defender` chỉ nhận trường hợp ĂN quân bảo vệ (chưa nhận đuổi hoặc
+dụ); `overloaded` chỉ nhận khi quân bảo vệ bị kéo đi bằng một nước ăn lại;
+`pinned-defender` chỉ tính ghim vào vua; `temptation` chỉ nói nước đáp của
+engine là gì, chưa giải thích vì sao nó mạnh. Còn lại chưa làm:
+`interference`, `prep-move`.
 
 | Tag | Dấu hiệu code kiểm tra | Nguyên tắc | Câu tự hỏi | Bậc | Gốc |
 |---|---|---|---|---|---|

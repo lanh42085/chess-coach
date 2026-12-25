@@ -23,7 +23,18 @@ import {
 } from "./board";
 import { openingFacts, openingProblem, type OpeningFact, type OpeningProblem } from "./opening";
 import type { Phase } from "./phase";
-import { TACTIC_TAGS, tacticsOf, targetSquares, type Tactic, type TacticTag } from "./tactics";
+import {
+  lineShape,
+  pinnedGuard,
+  tagOf,
+  takesLater,
+  threatened,
+  wayOf,
+  type Shape,
+  type ShapeTag,
+  type Way,
+} from "./defenders";
+import { tacticsOf, targetSquares } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
@@ -34,7 +45,11 @@ export type LessonTag =
   | "missed-capture"
   | "missed-mate"
   | "allowed-mate"
-  | TacticTag
+  | ShapeTag
+  | "pinned-defender"
+  | "intermezzo"
+  | "answer-threat"
+  | "temptation"
   | OpeningProblem["tag"];
 
 /** Something the move does, good or neutral. */
@@ -47,7 +62,9 @@ export type Fact =
   | { kind: "threatens"; piece: PieceType; square: string }
   /** The moved piece now attacks a piece that taking would not win. */
   | { kind: "attacks"; piece: PieceType; square: string; with: PieceType; trade: boolean }
-  | { kind: "tactic"; tactic: Tactic }
+  | { kind: "tactic"; tactic: Shape }
+  /** A capture on `square` was possible but something stronger came first. */
+  | { kind: "intermezzo"; square: string }
   | OpeningFact;
 
 export type Problem =
@@ -70,14 +87,22 @@ export type Problem =
   | { tag: "missed-capture"; piece: PieceType; square: string }
   | { tag: "missed-mate" | "allowed-mate"; moves: number }
   | {
-      tag: TacticTag;
+      tag: ShapeTag;
       /** allowed: the opponent's reply does it; missed: the engine's move did. */
       side: "allowed" | "missed";
-      tactic: Tactic;
+      tactic: Shape;
       /** The move that makes the tactic, and the position it is played in. */
       san: string;
       fen: string;
     }
+  /** A piece looked defended, but its defender is pinned. */
+  | { tag: "pinned-defender"; side: "allowed" | "missed"; piece: PieceType; square: string; guard: PieceType }
+  /** Took back at once when `san` first was stronger. */
+  | { tag: "intermezzo"; san: string; fen: string }
+  /** Answered an attack on a piece, but not in the best of the four ways. */
+  | { tag: "answer-threat"; piece: PieceType; square: string; played: Way; best: Way }
+  /** An active-looking move that `san` refutes. */
+  | { tag: "temptation"; san: string; fen: string }
   | OpeningProblem;
 
 /** What a line of play does to the material of the side that just moved. */
@@ -103,7 +128,7 @@ export interface MoveExplanation {
     mateIn: number | null;
     outcome: Outcome;
     /** A fork, pin or other shape the better move creates. */
-    tactic: Tactic | null;
+    tactic: Shape | null;
     /** The first moves of the engine's line, in standard notation. */
     line: string[];
   } | null;
@@ -150,7 +175,14 @@ function outcomeOf(fen: string, uciMoves: readonly string[], mover: Color): Outc
   const full = playLine(fen, uciMoves);
   // Keep the line only as far as the move that settles the material, so the
   // text shows where a piece was lost and not the quiet moves after it.
-  const settled = full.netAfter.indexOf(full.net) + 1;
+  // (A capture that is taken back at once settles nothing, even when the
+  // count passes through its final number there.)
+  const settled =
+    full.netAfter.findIndex(
+      (net, index) =>
+        net === full.net &&
+        (index + 1 >= full.netAfter.length || full.netAfter[index + 1] === net),
+    ) + 1;
   const line = settled > 0 ? playLine(fen, uciMoves.slice(0, settled), settled) : full;
   // An engine line can stop in the middle of a trade. If the last capture
   // can be answered by winning material back, the count means nothing.
@@ -328,7 +360,7 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   let facts = findFacts(input, played, mover);
   // A fork or pin says more than "threatens the rook", so it replaces it.
   const tactics = tacticsOf(played).slice(0, 2);
-  const aimedAt = new Set(tactics.flatMap(targetSquares));
+  const aimedAt = new Set(tactics.flatMap((tactic) => targetSquares(tactic)));
   facts = facts.filter(
     (fact) => !((fact.kind === "threatens" || fact.kind === "attacks") && aimedAt.has(fact.square)),
   );
@@ -358,31 +390,65 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   const consequence = worse && (weak || playedOutcome.net <= -2) ? playedOutcome : null;
 
   const best = report.best && report.class !== "best" ? replay(fenBefore, report.best) : null;
-  const bestTactic = best ? (tacticsOf(best)[0] ?? null) : null;
+  const replyLine = evalAfter.lines[0]?.pv ?? [];
+  const reply = replyLine[0] ? replay(move.fen, replyLine[0]) : null;
+  const bestShape: Shape | null = best
+    ? (tacticsOf(best)[0] ?? lineShape(fenBefore, bestLine))
+    : null;
+  const bestWins = bestOutcome.net > 0 && bestOutcome.net > playedOutcome.net;
+
+  // A good move that takes a defender first, or lets a capture wait.
+  const mated = played.san.endsWith("#");
+  const ownShape = !mated && playedOutcome.net > 0 ? lineShape(fenBefore, [playedUci, ...replyLine]) : null;
+  if (ownShape && tactics.length === 0) facts.push({ kind: "tactic", tactic: ownShape });
+  const taken = input.previous?.san.includes("x") ? input.previous.to : null;
+  const couldTakeBack =
+    taken !== null &&
+    new Chess(fenBefore).moves({ verbose: true }).some((option) => option.to === taken);
+  if (!weak && !mated && taken && couldTakeBack && move.to !== taken && takesLater(fenBefore, [playedUci, ...replyLine], taken)) {
+    facts.push({ kind: "intermezzo", square: taken });
+  }
 
   // Losing material comes first, then a tactic the engine's line really
   // uses; an opening rule is named only when nothing more concrete explains
   // the weak move.
   let problem: Problem | null = weak ? findProblem(input, played, mover) : null;
+  // A piece that hangs because its "defender" is pinned is its own lesson.
+  if (problem?.tag === "hanging-piece" && reply) {
+    const guard = pinnedGuard(reply);
+    if (guard) {
+      problem = { tag: "pinned-defender", side: "allowed", piece: problem.piece, square: problem.square, guard };
+    }
+  } else if (problem?.tag === "missed-capture" && best) {
+    const guard = pinnedGuard(best);
+    if (guard) {
+      problem = { tag: "pinned-defender", side: "missed", piece: problem.piece, square: problem.square, guard };
+    }
+  }
   if (weak && !problem) {
-    const replyUci = evalAfter.lines[0]?.pv[0];
-    const reply = replyUci ? replay(move.fen, replyUci) : null;
-    const allowed = reply && worse ? tacticsOf(reply)[0] : undefined;
-    if (reply && allowed) {
+    const allowed: Shape | null =
+      reply && worse ? (tacticsOf(reply)[0] ?? lineShape(move.fen, replyLine)) : null;
+    const tookBack = taken !== null && move.to === taken && played.captured !== undefined;
+    if (tookBack && best && best.to !== taken && takesLater(fenBefore, bestLine, taken!)) {
+      problem = { tag: "intermezzo", san: best.san, fen: fenBefore };
+    } else if (reply && allowed) {
+      problem = { tag: tagOf(allowed), side: "allowed", tactic: allowed, san: reply.san, fen: move.fen };
+    } else if (best && bestShape && bestWins) {
+      problem = { tag: tagOf(bestShape), side: "missed", tactic: bestShape, san: best.san, fen: fenBefore };
+    }
+  }
+  // The move did answer an attack, only not in the way the engine would.
+  if (weak && !problem && best) {
+    const target = threatened(fenBefore, mover);
+    const playedWay = target ? wayOf(played, target) : null;
+    const bestWay = target ? wayOf(best, target) : null;
+    if (target && playedWay && bestWay && playedWay !== bestWay) {
       problem = {
-        tag: TACTIC_TAGS[allowed.kind],
-        side: "allowed",
-        tactic: allowed,
-        san: reply.san,
-        fen: move.fen,
-      };
-    } else if (best && bestTactic && bestOutcome.net > 0 && bestOutcome.net > playedOutcome.net) {
-      problem = {
-        tag: TACTIC_TAGS[bestTactic.kind],
-        side: "missed",
-        tactic: bestTactic,
-        san: best.san,
-        fen: fenBefore,
+        tag: "answer-threat",
+        piece: target.piece,
+        square: target.square,
+        played: playedWay,
+        best: bestWay,
       };
     }
   }
@@ -396,6 +462,13 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       inOpening,
     });
   }
+  // The move made a threat of its own, and the reply shows it was not enough.
+  const active = facts.some(
+    (fact) => fact.kind === "threatens" || fact.kind === "check" || fact.kind === "tactic",
+  );
+  if (weak && !problem && worse && reply && active) {
+    problem = { tag: "temptation", san: reply.san, fen: move.fen };
+  }
 
   let better: MoveExplanation["better"] = null;
   if (best) {
@@ -405,7 +478,7 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       check: best.san.endsWith("+"),
       mateIn: mateFor(positionScore(evalBefore), mover),
       outcome: bestOutcome,
-      tactic: bestTactic,
+      tactic: bestShape,
       line: lineToSan(fenBefore, bestLine, 5),
     };
   }

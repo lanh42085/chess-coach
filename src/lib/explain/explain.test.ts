@@ -477,3 +477,128 @@ describe("threats by a piece that will be taken", () => {
     expect(text.happened).toEqual(["Captures the bishop on b3."]);
   });
 });
+
+describe("defenders and threats", () => {
+  it("points at a defender that could be taken first", () => {
+    // Bxf6 gxf6 Bxd5: the knight on f6 was the only guard of d5.
+    const { text } = explain(
+      "6k1/6pp/5n2/3n4/7B/8/P5B1/6K1 w - - 0 1",
+      "a2",
+      "a3",
+      "mistake",
+      "h4f6",
+      cp(300, "h4f6", "g7f6", "g2d5"),
+      cp(0, "h7h6"),
+    );
+    expect(text.tag).toBe("remove-defender");
+    expect(text.happened).toContain("This misses the chance to take a defender first.");
+    expect(text.better).toContain("It takes the knight that was guarding the knight on d5.");
+  });
+
+  it("points at a defender with two jobs", () => {
+    // The rook on d8 guards both b8 and d5: Bxb8 Rxb8 Bxd5.
+    const { text } = explain(
+      "1b1r4/6kp/6p1/3n4/8/8/P5BB/6K1 w - - 0 1",
+      "a2",
+      "a3",
+      "mistake",
+      "h2b8",
+      cp(300, "h2b8", "d8b8", "g2d5"),
+      cp(0, "h7h6"),
+    );
+    expect(text.tag).toBe("overloaded");
+    expect(text.better).toContain(
+      "It takes the bishop on b8: the rook cannot guard both it and the knight on d5.",
+    );
+  });
+
+  it("says when a defender is pinned", () => {
+    // The knight on e7 cannot take back on d5: it is pinned by the rook.
+    const { text } = explain(
+      "4k3/4n2p/8/3b4/8/8/6B1/4R1K1 w - - 0 1",
+      "e1",
+      "e2",
+      "mistake",
+      "g2d5",
+      cp(300, "g2d5"),
+      cp(0, "d5g2"),
+    );
+    expect(text.tag).toBe("pinned-defender");
+    expect(text.happened).toContain(
+      "The bishop on d5 could have been won: the knight that seems to guard it is pinned.",
+    );
+  });
+
+  it("names an attack on a pinned piece", () => {
+    const { text } = explain(
+      "4k3/1p6/2n5/1B6/3P4/8/8/4K3 w - - 0 1",
+      "d4",
+      "d5",
+      "best",
+      "d4d5",
+      cp(300, "d4d5"),
+      cp(300),
+    );
+    expect(text.happened).toEqual([
+      "Attacks the knight on c6, which is pinned and cannot move away.",
+    ]);
+  });
+
+  describe("after a capture on c3", () => {
+    const previous = playMove("4k3/8/8/8/1b6/2N5/1P6/5RK1 b - - 0 1", "b4", "c3")!;
+    const run = (from: string, to: string, moveClass: MoveClass, after: PositionEval) => {
+      const explanation = explainMove({
+        fenBefore: previous.fen,
+        move: playMove(previous.fen, from, to)!,
+        previous,
+        report: { class: moveClass, loss: 0.1, best: "f1e1" },
+        evalBefore: cp(100, "f1e1", "e8f8", "b2c3"),
+        evalAfter: after,
+      })!;
+      return describeMove(previous.fen, explanation);
+    };
+
+    it("says that taking back could wait", () => {
+      const text = run("b2", "c3", "inaccuracy", cp(50, "e8e7"));
+      expect(text.tag).toBe("intermezzo");
+      expect(text.happened).toContain(
+        "Taking back at once was not necessary: Re1+ first was stronger.",
+      );
+    });
+
+    it("praises an in-between move", () => {
+      const text = run("f1", "e1", "best", cp(100, "e8f8", "b2c3"));
+      expect(text.happened).toContain("An in-between move: the capture on c3 can wait.");
+    });
+  });
+
+  it("compares the way an attack was answered", () => {
+    const { text } = explain(
+      "4r1k1/8/8/8/4N3/8/3P4/6K1 w - - 0 1",
+      "d2",
+      "d3",
+      "inaccuracy",
+      "e4c3",
+      cp(0, "e4c3"),
+      cp(-60, "g8f8"),
+    );
+    expect(text.tag).toBe("answer-threat");
+    expect(text.happened).toContain(
+      "The knight on e4 was under attack. This answers by defending it; moving it away was the better way.",
+    );
+  });
+
+  it("warns about an active move with a strong answer", () => {
+    const { text } = explain(
+      "6k1/1b3ppp/4q3/8/8/7P/5PP1/R5K1 w - - 0 1",
+      "a1",
+      "a7",
+      "mistake",
+      "a1e1",
+      cp(0, "a1e1"),
+      cp(-150, "e6e1", "g1h2", "e1f2"),
+    );
+    expect(text.tag).toBe("temptation");
+    expect(text.happened).toContain("This looks active, but Qe1+ is a strong answer.");
+  });
+});
