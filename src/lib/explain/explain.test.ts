@@ -9,6 +9,7 @@ import { canMate } from "./endgame";
 import { explainMove } from "./explainMove";
 import { minorsAtHome, minorsOut } from "./opening";
 import { catches, inOpposition, isPassed, keySquares } from "./pawnEndings";
+import { cutsOff, oppositeBishops, rookBehindPasser, rookReach, wrongBishop } from "./pieceEndings";
 import { phasesOf, type Phase } from "./phase";
 import { lineWords, moveWords } from "./words";
 import { inTablebase, menOf, parseTablebase, type Tablebase, type Wdl } from "@/lib/tablebase";
@@ -1178,5 +1179,96 @@ describe("the defender against a rook pawn", () => {
       "Against a rook pawn the king belongs in the corner where it promotes; the engine's move heads there.",
       "The endgame tablebase is certain: this position was a draw and is now a loss.",
     ]);
+  });
+});
+
+describe("rook and bishop endings", () => {
+  const ending = (
+    fen: string,
+    from: string,
+    to: string,
+    best: string,
+    options: { phase?: Phase; tablebase?: Tablebase; moveClass?: MoveClass; reply?: string } = {},
+  ) => {
+    const move = playMove(fen, from, to);
+    if (!move) throw new Error("illegal test move");
+    const explanation = explainMove({
+      fenBefore: fen,
+      move,
+      report: { class: options.moveClass ?? "mistake", loss: 0.25, best },
+      evalBefore: cp(0, best),
+      evalAfter: options.reply ? cp(0, options.reply) : cp(0),
+      phase: options.phase ?? "endgame",
+      tablebase: options.tablebase,
+    });
+    if (!explanation) throw new Error("no explanation");
+    return describeMove(fen, explanation);
+  };
+
+  it("knows the shapes", () => {
+    // Light bishop, h-pawn: h8 is dark.
+    expect(wrongBishop("8/6k1/8/7P/8/3B1K1P/8/8 w - - 0 1", "white")).toBe(true);
+    expect(wrongBishop("8/6k1/8/7P/8/4BK1P/8/8 w - - 0 1", "white")).toBe(false);
+    expect(wrongBishop("8/6k1/8/7P/6P1/3B1K2/8/8 w - - 0 1", "white")).toBe(false);
+    expect(oppositeBishops("6k1/p5pp/5b2/8/8/3B4/PP4PP/6K1 w - - 0 1")).toBe(true);
+    expect(oppositeBishops("6k1/p5pp/4b3/8/8/3B4/PP4PP/6K1 w - - 0 1")).toBe(false);
+    expect(rookBehindPasser("4k3/6r1/8/P7/8/8/8/R3K3 w - - 0 1", "white")).toBe("a5");
+    expect(rookBehindPasser("4k3/6r1/R7/P7/8/8/8/4K3 w - - 0 1", "white")).toBeNull();
+    expect(cutsOff("r7/4k3/8/8/1P6/1K6/8/3R4 w - - 0 1", "white")).toEqual({ line: "d-file", square: "b4" });
+    expect(cutsOff("r7/5k2/8/8/1P6/1K6/8/3R4 w - - 0 1", "white")).toBeNull();
+    expect(rookReach("6k1/5ppp/8/8/8/6P1/Pr3PKP/R7 w - - 0 1", "a1")).toBe(7);
+  });
+
+  it("names the wrong bishop only when the tablebase confirms it", () => {
+    const fen = "8/6k1/8/7p/6P1/3B1K1P/8/8 w - - 0 1";
+    const table: Tablebase = {
+      result: "win",
+      mateIn: null,
+      moves: { g4h5: { result: "draw", mateIn: null }, g4g5: { result: "win", mateIn: null } },
+    };
+    const text = ending(fen, "g4", "h5", "g4g5", { tablebase: table });
+    expect(text.tag).toBe("wrong-bishop");
+    expect(ending(fen, "g4", "h5", "g4g5").tag).not.toBe("wrong-bishop");
+  });
+
+  it("names a trade into bishops of opposite colours", () => {
+    const fen = "6k1/p3b1pp/5n2/8/4N3/3B4/PP4PP/6K1 w - - 0 1";
+    const text = ending(fen, "e4", "f6", "g1f2", { reply: "e7f6" });
+    expect(text.tag).toBe("opposite-bishops");
+  });
+
+  it("says the rook belongs behind the passed pawn, and praises it there", () => {
+    const fen = "4k3/6r1/8/P7/8/8/4K3/7R w - - 0 1";
+    const text = ending(fen, "h1", "h2", "h1a1");
+    expect(text.tag).toBe("rook-behind-passer");
+    expect(text.happened).toContain(
+      "The rook belongs behind the passed pawn on a5: there it gains room as the pawn advances.",
+    );
+    expect(ending(fen, "h1", "a1", "h1a1", { moveClass: "best" }).happened).toEqual([
+      "Puts the rook behind the passed pawn.",
+    ]);
+    // Not in the middlegame.
+    expect(ending(fen, "h1", "h2", "h1a1", { phase: "middlegame" }).tag).toBeNull();
+  });
+
+  it("says the king could be cut off, and praises the cut", () => {
+    const fen = "r7/4k3/8/8/1P6/1K6/8/7R w - - 0 1";
+    const text = ending(fen, "h1", "h2", "h1d1");
+    expect(text.tag).toBe("cut-off-king");
+    expect(text.happened).toContain(
+      "The engine's rook cuts their king off along the d-file, away from the pawn on b4. This move lets the king come closer.",
+    );
+    expect(ending(fen, "h1", "d1", "h1d1", { moveClass: "best" }).happened).toEqual([
+      "Cuts their king off along the d-file.",
+    ]);
+  });
+
+  it("says a rook that steps back to guard a pawn is passive", () => {
+    const fen = "3r4/p4pk1/R5p1/7p/4P2P/6P1/5PK1/8 b - - 0 1";
+    expect(ending(fen, "d8", "a8", "d8d2").tag).toBe("active-rook");
+    // Guarding from an open square is not passive.
+    expect(ending(fen, "d8", "d7", "d8d2").tag).not.toBe("active-rook");
+    // Nor is it a lesson in activity when the engine guards the pawn too.
+    expect(ending(fen, "d8", "a8", "d8d7").tag).not.toBe("active-rook");
   });
 });

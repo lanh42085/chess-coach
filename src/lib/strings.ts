@@ -175,6 +175,8 @@ export const strings = {
       sacrifice: "A sacrifice: the {piece} can be taken here.",
       mateThreat: "Threatens checkmate on the next move.",
       kingCentre: "Brings the king towards the centre.",
+      rookBehind: "Puts the rook behind the passed pawn.",
+      cutOff: "Cuts their king off along the {line}.",
       passedPush: "Pushes the passed pawn.",
       passedMade: "Makes a passed pawn: no enemy pawn can stop it.",
       opposition: "Takes the opposition: their king has to give way.",
@@ -229,6 +231,16 @@ export const strings = {
       passedPush: "The passed pawn on {square} could have advanced safely.",
       passedBlock:
         "The engine puts a piece in front of the passed pawn on {square}: a passed pawn has to be stopped.",
+      "wrong-bishop":
+        "The bishop does not control the corner where the rook pawn promotes: their king sits there and cannot be driven out.",
+      "opposite-bishops":
+        "This trade leaves bishops of opposite colours, the ending that is hardest to win even with extra pawns.",
+      "rook-behind-passer":
+        "The rook belongs behind the passed pawn on {square}: there it gains room as the pawn advances.",
+      "cut-off-king":
+        "The engine's rook cuts their king off along the {line}, away from the pawn on {square}. This move lets the king come closer.",
+      "active-rook":
+        "The rook goes passive to guard a pawn. In rook endings an active rook is worth more than a pawn.",
       "passive-king":
         "In the endgame the king is a fighting piece: the engine brings it out, and here it stays at home.",
       "stalemate-aware":
@@ -485,6 +497,26 @@ export const strings = {
       "passed-pawn": {
         principle: "A passed pawn must be pushed, and the enemy's passed pawn must be blocked.",
         question: "Which passed pawn on the board is the most dangerous?",
+      },
+      "wrong-bishop": {
+        principle: "With a rook pawn, the bishop must control the corner where the pawn promotes.",
+        question: "Does my bishop control the promotion square?",
+      },
+      "opposite-bishops": {
+        principle: "Bishops of opposite colours never meet: the defender blockades on the squares the other bishop cannot touch.",
+        question: "Which pieces are left if I make this trade?",
+      },
+      "rook-behind-passer": {
+        principle: "Rooks belong behind passed pawns, your own and the enemy's.",
+        question: "Is my rook behind the passed pawn?",
+      },
+      "cut-off-king": {
+        principle: "A rook can wall the enemy king off from the pawn along a file or a rank.",
+        question: "Can my rook keep their king away?",
+      },
+      "active-rook": {
+        principle: "In rook endings, activity comes first: an active rook is worth more than a pawn.",
+        question: "Is my rook attacking, or only guarding?",
       },
       "passive-king": {
         principle: "In the endgame the king is a fighting piece and belongs in the middle of the board.",

@@ -182,6 +182,20 @@ thế đối mặt. Ngưỡng tàn cuộc: còn từ 6 quân (không tính vua, 
 hoặc đã hết hậu và còn từ 8 quân trở xuống. Trong tàn cuộc không còn chê
 đẩy tốt trước mặt vua (`king-shield-pawn`).
 
+Từ M5d-3 có trong code (src/lib/explain/pieceEndings.ts): `wrong-bishop`,
+`opposite-bishops`, `rook-behind-passer`, `cut-off-king`, `active-rook`. Ba
+tag xe chỉ xét khi trên bàn chỉ còn vua, xe và tốt, và nước của engine là
+nước xe. Giới hạn: `wrong-bishop` chỉ nêu khi bảng tra xác nhận thắng thành
+hòa; `opposite-bishops` với thế trên 7 quân dựa vào nhãn lỗi của engine nên
+chỉ nói "khó thắng nhất", không nói chắc là hòa; `cut-off-king` chỉ xét cắt
+theo cột sát cột vua địch, chưa xét cắt theo hàng; `active-rook` chỉ nêu khi
+xe lùi về giữ một tốt đang bị tấn công, mất từ nửa số ô đi được, còn nước xe
+của engine bỏ mặc tốt đó. Nước không phải lỗi được khen bằng hai câu: đặt xe
+sau tốt thông, cắt vua địch theo cột. Chưa làm trong M5d: `zugzwang`,
+`breakthrough`, `pawn-race`, `outside-passer`, `rook-ending-defence`,
+`rook-ending-win`, `queen-vs-pawn`, `majority-frozen`,
+`defender-trades-pawns`, `two-weaknesses`.
+
 Phạm vi giai đoạn: khi lượng quân nặng nhẹ còn ít (ngưỡng cụ thể chốt ở phần
 code). Khi còn từ 7 quân trở xuống, kết quả thắng hay hòa lấy từ bảng tra
 Syzygy nên lời giải thích nói được chính xác "trước nước này là hòa, sau nước

@@ -138,6 +138,10 @@ function factText(fact: Fact): string {
       return fill(s.facts.intermezzo, { square: fact.square });
     case "luft":
       return s.facts.luft;
+    case "rook-behind":
+      return s.facts.rookBehind;
+    case "cut-off":
+      return fill(s.facts.cutOff, { line: fact.line });
     case "king-centre":
       return s.facts.kingCentre;
     case "passed-push":
@@ -252,8 +256,15 @@ function problemText(problem: Problem, style: MoveStyle): string {
     case "stalemate-aware":
     case "king-before-pawn":
     case "opposition":
+    case "wrong-bishop":
+    case "opposite-bishops":
+    case "active-rook":
     case "passive-king":
       return s.problems[problem.tag];
+    case "rook-behind-passer":
+      return fill(s.problems[problem.tag], { square: problem.square });
+    case "cut-off-king":
+      return fill(s.problems[problem.tag], { line: problem.line, square: problem.square });
     case "key-squares":
       return fill(s.problems[problem.tag], { square: problem.square });
     case "pawn-square":

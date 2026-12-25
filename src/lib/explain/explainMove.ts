@@ -53,6 +53,12 @@ import {
   type EndgameFact,
   type PawnEndingProblem,
 } from "./pawnEndings";
+import {
+  pieceEndingFacts,
+  pieceEndingProblem,
+  type PieceEndingFact,
+  type PieceEndingProblem,
+} from "./pieceEndings";
 import type { Phase } from "./phase";
 import {
   lineShape,
@@ -79,6 +85,11 @@ import { tacticsOf, targetSquares } from "./tactics";
 
 /** The lessons M5a can recognise. Same tags as content/explanation-principles.md. */
 export type LessonTag =
+  | "wrong-bishop"
+  | "opposite-bishops"
+  | "rook-behind-passer"
+  | "cut-off-king"
+  | "active-rook"
   | "king-before-pawn"
   | "key-squares"
   | "opposition"
@@ -145,6 +156,7 @@ export type Fact =
   | { kind: "seventh" }
   | { kind: "outpost"; square: string }
   | EndgameFact
+  | PieceEndingFact
   | OpeningFact;
 
 export type Problem =
@@ -198,6 +210,7 @@ export type Problem =
   /** An active-looking move that `san` refutes. */
   | { tag: "temptation"; san: string; fen: string }
   | PawnEndingProblem
+  | PieceEndingProblem
   /** A winning position ended in stalemate. */
   | { tag: "stalemate-aware" }
   /** allowed: the last pawn goes and the win with it; missed: could have taken theirs. */
@@ -261,6 +274,11 @@ export interface ExplainInput {
 
 /** The rules of king and pawn endings. */
 const PAWN_TAGS = new Set<string>([
+  "wrong-bishop",
+  "opposite-bishops",
+  "rook-behind-passer",
+  "cut-off-king",
+  "active-rook",
   "king-before-pawn",
   "key-squares",
   "opposition",
@@ -621,7 +639,10 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   if (!mated && rookToSeventh(played)) facts.push({ kind: "seventh" });
   if (playedPost) facts.push({ kind: "outpost", square: playedPost });
   // Praise for a good habit would sit oddly in front of a criticism.
-  if (!weak) facts.push(...endgameFacts(played, mover, input.phase));
+  if (!weak) {
+    facts.push(...endgameFacts(played, mover, input.phase));
+    facts.push(...pieceEndingFacts(played, mover, input.phase));
+  }
   const ownShape = !mated && playedOutcome.net > 0 ? lineShape(fenBefore, [playedUci, ...replyLine]) : null;
   if (ownShape && tactics.length === 0) {
     // "Takes the guard of the pawn" already says the pawn is now in danger.
@@ -752,7 +773,11 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   }
   // The rules of king and pawn endings, when the engine's move follows one.
   if (weak && !problem && best) {
-    problem = pawnEndingProblem({ played, best, reply, mover, phase: input.phase, verdict });
+    const ending = { played, best, reply, mover, phase: input.phase, verdict };
+    const piece = pieceEndingProblem(ending);
+    // What a trade leaves on the board matters more than a king left at home.
+    const bishops = piece?.tag === "wrong-bishop" || piece?.tag === "opposite-bishops";
+    problem = bishops ? piece : (pawnEndingProblem(ending) ?? piece);
   }
   // Strategy comes last: only for a weak move that loses nothing concrete.
   if (weak && !problem && !worse && best) {
