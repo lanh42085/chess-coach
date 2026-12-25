@@ -237,7 +237,15 @@ này là thua".
 - LLM chỉ nhận đúng các câu mà phần review đã hiện (điều đã xảy ra, bài học,
   nước tốt hơn, dòng engine) và viết lại thành 1 đến 4 câu. Nó không thấy bàn
   cờ và không được thêm nhận định cờ nào.
-- Chỉ gọi cho nước có lỗi (có bài học). Nước ổn giữ câu mẫu.
+- Chỉ gọi cho nước có lỗi. Nước ổn giữ câu mẫu.
+- Nước yếu mà quy tắc không tìm ra bài học ("no simple reason"): code đọc hai
+  dòng engine đã có (nước đã đi kèm câu trả lời mạnh nhất, và dòng engine
+  chọn), viết ra từng nước ai ăn gì, chiếu, phong cấp, đếm quân mỗi bên mất,
+  và đổi điểm engine ra lời. LLM chỉ được kể lại các dữ kiện đó, không được
+  thêm lý do hay bài học. Thử trên 17 nước thật: không câu nào sai dữ kiện,
+  khoảng một nửa cho thấy rõ lý do. Giới hạn: dòng engine bị cắt sau 7 nước
+  nên có lúc dừng giữa một chuỗi ăn quân; lỗi thuần vị trí vẫn chưa giải
+  thích được.
 - Chỉ người đã đăng nhập, chỉ khi bấm nút, tối đa 100 lần mỗi ngày mỗi tài
   khoản. Câu đã viết được nhớ trong trình duyệt để không trả tiền hai lần.
 - Lưới an toàn: câu trả lời có nước đi hoặc ô cờ không nằm trong ghi chú, hay

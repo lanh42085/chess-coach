@@ -1,0 +1,582 @@
+[
+  {
+    "move": "3... Bg4",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Opening",
+    "happened": [
+      "Pins the knight on f3 to the queen.",
+      "Brings the bishop into the game."
+    ],
+    "better": [
+      "exd4 was better.",
+      "It takes the pawn on d4."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, about equal; after it, slightly better for White.",
+    "played": [
+      "3... Bg4: Black's bishop goes from c8 to g4.",
+      "4. Be3: White's bishop goes from c1 to e3.",
+      "4... Nd7: Black's knight goes from b8 to d7.",
+      "5. h3: White's pawn goes from h2 to h3.",
+      "5... exd4: Black's pawn takes the pawn on d4.",
+      "6. Qxd4: White's queen takes back on d4, capturing the pawn.",
+      "6... Bxf3: Black's bishop takes the knight on f3.",
+      "7. gxf3: White's pawn takes back on f3, capturing the bishop.",
+      "Counting only these moves: White loses a pawn and a knight; Black loses a pawn and a bishop."
+    ],
+    "preferred": [
+      "3... exd4: Black's pawn takes the pawn on d4.",
+      "4. Nxd4: White's knight takes back on d4, capturing the pawn.",
+      "4... Nf6: Black's knight goes from g8 to f6.",
+      "5. Bd3: White's bishop goes from f1 to d3.",
+      "5... Be7: Black's bishop goes from f8 to e7.",
+      "6. O-O: White castles.",
+      "6... c5: Black's pawn goes from c7 to c5.",
+      "Counting only these moves: White loses a pawn; Black loses a pawn."
+    ]
+  },
+  {
+    "move": "4... Bxf3",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Opening",
+    "happened": [
+      "Captures the knight on f3.",
+      "Takes the knight that was guarding the pawn on e5."
+    ],
+    "better": [
+      "Nc6 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, slightly better for White; after it, clearly better for White.",
+    "played": [
+      "4... Bxf3: Black's bishop takes the knight on f3.",
+      "5. Qxf3: White's queen takes back on f3, capturing the bishop.",
+      "5... dxe5: Black's pawn takes the pawn on e5.",
+      "6. Bc4: White's bishop goes from f1 to c4.",
+      "6... Qd7: Black's queen goes from d8 to d7.",
+      "7. Be3: White's bishop goes from c1 to e3.",
+      "7... Nf6: Black's knight goes from g8 to f6.",
+      "Counting only these moves: White loses a knight and a pawn; Black loses a bishop."
+    ],
+    "preferred": [
+      "4... Nc6: Black's knight goes from b8 to c6.",
+      "5. exd6: White's pawn takes the pawn on d6.",
+      "5... Bxd6: Black's bishop takes back on d6, capturing the pawn.",
+      "6. h3: White's pawn goes from h2 to h3.",
+      "6... Bh5: Black's bishop goes from g4 to h5.",
+      "7. Bb5: White's bishop goes from f1 to b5.",
+      "7... Ne7: Black's knight goes from g8 to e7.",
+      "Counting only these moves: White loses a pawn; Black loses a pawn."
+    ]
+  },
+  {
+    "move": "9... b5",
+    "side": "Black",
+    "verdict": "Mistake",
+    "phase": "Middlegame",
+    "happened": [
+      "Now threatens to win the bishop on c4."
+    ],
+    "better": [
+      "a6 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, clearly better for White; after it, winning for White.",
+    "played": [
+      "9... b5: Black's pawn goes from b7 to b5.",
+      "10. Nxb5: White's knight takes the pawn on b5.",
+      "10... Qb4+: Black's queen goes from e7 to b4, giving check.",
+      "11. Qxb4: White's queen takes the queen on b4.",
+      "11... Bxb4+: Black's bishop takes back on b4, capturing the queen, giving check.",
+      "12. c3: White's pawn goes from c2 to c3.",
+      "12... cxb5: Black's pawn takes the knight on b5.",
+      "13. Bxb5+: White's bishop takes back on b5, capturing the pawn, giving check.",
+      "Counting only these moves: White loses a queen and a knight; Black loses two pawns and a queen."
+    ],
+    "preferred": [
+      "9... a6: Black's pawn goes from a7 to a6.",
+      "10. a4: White's pawn goes from a2 to a4.",
+      "10... a5: Black's pawn goes from a6 to a5.",
+      "11. O-O: White castles.",
+      "11... Na6: Black's knight goes from b8 to a6.",
+      "12. Bxa6: White's bishop takes the knight on a6.",
+      "12... Rxa6: Black's rook takes back on a6, capturing the bishop.",
+      "Counting only these moves: White loses a bishop; Black loses a knight."
+    ]
+  },
+  {
+    "move": "4. Bd3",
+    "side": "White",
+    "verdict": "Inaccuracy",
+    "phase": "Opening",
+    "happened": [
+      "Now threatens to win the pawn on h7.",
+      "Brings the bishop into the game."
+    ],
+    "better": [
+      "d4 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, about equal; after it, slightly better for Black.",
+    "played": [
+      "4. Bd3: White's bishop goes from f1 to d3.",
+      "4... c6: Black's pawn goes from c7 to c6.",
+      "5. c4: White's pawn goes from c3 to c4.",
+      "5... d5: Black's pawn goes from d6 to d5.",
+      "6. cxd5: White's pawn takes the pawn on d5.",
+      "6... cxd5: Black's pawn takes back on d5, capturing the pawn.",
+      "7. b3: White's pawn goes from b2 to b3.",
+      "Counting only these moves: White loses a pawn; Black loses a pawn."
+    ],
+    "preferred": [
+      "4. d4: White's pawn goes from d2 to d4.",
+      "4... Ngf6: Black's knight goes from g8 to f6.",
+      "5. c4: White's pawn goes from c3 to c4.",
+      "5... c6: Black's pawn goes from c7 to c6.",
+      "6. Nc3: White's knight goes from b1 to c3.",
+      "6... g6: Black's pawn goes from g7 to g6.",
+      "7. Nf3: White's knight goes from g1 to f3.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "5. Bxh7",
+    "side": "White",
+    "verdict": "Inaccuracy",
+    "phase": "Opening",
+    "happened": [
+      "Captures the pawn on h7."
+    ],
+    "better": [
+      "c4 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, slightly better for Black; after it, slightly better for Black.",
+    "played": [
+      "5. Bxh7: White's bishop takes the pawn on h7.",
+      "5... Qg5: Black's queen goes from d8 to g5.",
+      "6. g3: White's pawn goes from g2 to g3.",
+      "6... Nh6: Black's knight goes from g8 to h6.",
+      "7. Be4: White's bishop goes from h7 to e4.",
+      "7... d5: Black's pawn goes from d6 to d5.",
+      "8. h4: White's pawn goes from h2 to h4.",
+      "Counting only these moves: White loses nothing; Black loses a pawn."
+    ],
+    "preferred": [
+      "5. c4: White's pawn goes from c3 to c4.",
+      "5... d5: Black's pawn goes from d6 to d5.",
+      "6. Be2: White's bishop goes from d3 to e2.",
+      "6... Bd6: Black's bishop goes from f8 to d6.",
+      "7. cxd5: White's pawn takes the pawn on d5.",
+      "7... cxd5: Black's pawn takes back on d5, capturing the pawn.",
+      "8. b3: White's pawn goes from b2 to b3.",
+      "Counting only these moves: White loses a pawn; Black loses a pawn."
+    ]
+  },
+  {
+    "move": "8... Nce4",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Opening",
+    "happened": [
+      "Moves the knight out of danger."
+    ],
+    "better": [
+      "Ne6 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, about equal; after it, slightly better for White.",
+    "played": [
+      "8... Nce4: Black's knight goes from c5 to e4.",
+      "9. Nf3: White's knight goes from g1 to f3.",
+      "9... Bg4: Black's bishop goes from c8 to g4.",
+      "10. d3: White's pawn goes from d2 to d3.",
+      "10... Bxf3: Black's bishop takes the knight on f3.",
+      "11. Bxf3: White's bishop takes back on f3, capturing the bishop.",
+      "11... Ng5: Black's knight goes from e4 to g5.",
+      "Counting only these moves: White loses a knight; Black loses a bishop."
+    ],
+    "preferred": [
+      "8... Ne6: Black's knight goes from c5 to e6.",
+      "9. a3: White's pawn goes from a2 to a3.",
+      "9... a5: Black's pawn goes from a7 to a5.",
+      "10. Bb2: White's bishop goes from c1 to b2.",
+      "10... d5: Black's pawn goes from d6 to d5.",
+      "11. d3: White's pawn goes from d2 to d3.",
+      "11... d4: Black's pawn goes from d5 to d4.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "18. Ng5",
+    "side": "White",
+    "verdict": "Mistake",
+    "phase": "Opening",
+    "happened": [
+      "Puts the knight on a strong square: no pawn can chase it away."
+    ],
+    "better": [
+      "Nbd2 was better.",
+      "It wins a pawn."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, winning for White; after it, clearly better for White.",
+    "played": [
+      "18. Ng5: White's knight goes from f3 to g5.",
+      "18... Be7: Black's bishop goes from f8 to e7.",
+      "19. Rf1: White's rook goes from h1 to f1.",
+      "19... f3: Black's pawn goes from f4 to f3.",
+      "20. Nxf3: White's knight takes the pawn on f3.",
+      "20... fxe4: Black's pawn takes the pawn on e4.",
+      "21. dxe4: White's pawn takes back on e4, capturing the pawn.",
+      "Counting only these moves: White loses a pawn; Black loses two pawns."
+    ],
+    "preferred": [
+      "18. Nbd2: White's knight goes from b1 to d2.",
+      "18... g5: Black's pawn goes from g6 to g5.",
+      "19. Nxg5: White's knight takes the pawn on g5.",
+      "19... a5: Black's pawn goes from a7 to a5.",
+      "20. Qb3: White's queen goes from c2 to b3.",
+      "20... Be7: Black's bishop goes from f8 to e7.",
+      "21. Qf7+: White's queen goes from b3 to f7, giving check.",
+      "Counting only these moves: White loses nothing; Black loses a pawn."
+    ]
+  },
+  {
+    "move": "23. Na3",
+    "side": "White",
+    "verdict": "Blunder",
+    "phase": "Middlegame",
+    "happened": [
+      "A quiet move."
+    ],
+    "better": [
+      "Bxg4 was better.",
+      "It takes the bishop on g4."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, clearly better for White; after it, about equal.",
+    "played": [
+      "23. Na3: White's knight goes from b1 to a3.",
+      "23... O-O-O: Black castles.",
+      "24. Bxg4+: White's bishop takes the bishop on g4, giving check.",
+      "24... Qxg4+: Black's queen takes back on g4, capturing the bishop, giving check.",
+      "25. Kc1: White's king goes from d1 to c1.",
+      "25... Rde8: Black's rook goes from d8 to e8.",
+      "26. g7: White's pawn goes from g6 to g7.",
+      "Counting only these moves: White loses a bishop; Black loses a bishop."
+    ],
+    "preferred": [
+      "23. Bxg4: White's bishop takes the bishop on g4.",
+      "23... Qxg4+: Black's queen takes back on g4, capturing the bishop, giving check.",
+      "24. Qe2+: White's queen goes from c2 to e2, giving check.",
+      "24... Qxe2+: Black's queen takes the queen on e2, giving check.",
+      "25. Kxe2: White's king takes back on e2, capturing the queen.",
+      "25... Kf8: Black's king goes from e8 to f8.",
+      "26. Nd2: White's knight goes from b1 to d2.",
+      "Counting only these moves: White loses a bishop and a queen; Black loses a bishop and a queen."
+    ]
+  },
+  {
+    "move": "24... Kd7",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Middlegame",
+    "happened": [
+      "Moves the king out of check.",
+      "After 24… Kd7 25. Nc4 Rae8 26. Ne5+ Rxe5 27. dxe5, Black has given up a rook for a knight."
+    ],
+    "better": [
+      "Kd8 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, clearly better for White; after it, clearly better for White.",
+    "played": [
+      "24... Kd7: Black's king goes from e8 to d7.",
+      "25. Nc4: White's knight goes from a3 to c4.",
+      "25... Rae8: Black's rook goes from a8 to e8.",
+      "26. Ne5+: White's knight goes from c4 to e5, giving check.",
+      "26... Rxe5: Black's rook takes the knight on e5.",
+      "27. dxe5: White's pawn takes back on e5, capturing the rook.",
+      "27... Kc7: Black's king goes from d7 to c7.",
+      "Counting only these moves: White loses a knight; Black loses a rook."
+    ],
+    "preferred": [
+      "24... Kd8: Black's king goes from e8 to d8.",
+      "25. Nc4: White's knight goes from a3 to c4.",
+      "25... Qxg6: Black's queen takes the pawn on g6.",
+      "26. Ne5: White's knight goes from c4 to e5.",
+      "26... Qf5: Black's queen goes from g6 to f5.",
+      "27. Qd3: White's queen goes from e2 to d3.",
+      "27... Qxd3+: Black's queen takes the queen on d3, giving check.",
+      "28. Nxd3: White's knight takes back on d3, capturing the queen.",
+      "Counting only these moves: White loses a pawn and a queen; Black loses a queen."
+    ]
+  },
+  {
+    "move": "11... Nf6",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Middlegame",
+    "happened": [
+      "A quiet move."
+    ],
+    "better": [
+      "f6 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, clearly better for White; after it, clearly better for White.",
+    "played": [
+      "11... Nf6: Black's knight goes from g8 to f6.",
+      "12. Rae1+: White's rook goes from a1 to e1, giving check.",
+      "12... Kf8: Black's king goes from e8 to f8.",
+      "13. Bb4+: White's bishop goes from c3 to b4, giving check.",
+      "13... Kg8: Black's king goes from f8 to g8.",
+      "14. Be7: White's bishop goes from b4 to e7.",
+      "14... Qd7: Black's queen goes from d8 to d7.",
+      "Nothing is taken in these moves."
+    ],
+    "preferred": [
+      "11... f6: Black's pawn goes from f7 to f6.",
+      "12. Bb4: White's bishop goes from c3 to b4.",
+      "12... Kf7: Black's king goes from e8 to f7.",
+      "13. Rfe1: White's rook goes from f1 to e1.",
+      "13... Qd7: Black's queen goes from d8 to d7.",
+      "14. c4: White's pawn goes from c2 to c4.",
+      "14... Rd8: Black's rook goes from a8 to d8.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "13. Bxf6",
+    "side": "White",
+    "verdict": "Mistake",
+    "phase": "Middlegame",
+    "happened": [
+      "Captures the knight on f6.",
+      "Takes the knight that was guarding the pawn on d5."
+    ],
+    "better": [
+      "Bb4+ was better.",
+      "It wins a pawn."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, clearly better for White; after it, slightly better for White.",
+    "played": [
+      "13. Bxf6: White's bishop takes the knight on f6.",
+      "13... Qxf6: Black's queen takes back on f6, capturing the bishop.",
+      "14. Qxd5: White's queen takes the pawn on d5.",
+      "14... g6: Black's pawn goes from g7 to g6.",
+      "15. Qxb7: White's queen takes the pawn on b7.",
+      "15... Kg7: Black's king goes from f8 to g7.",
+      "16. b3: White's pawn goes from b2 to b3.",
+      "Counting only these moves: White loses a bishop; Black loses a knight and two pawns."
+    ],
+    "preferred": [
+      "13. Bb4+: White's bishop goes from c3 to b4, giving check.",
+      "13... c5: Black's pawn goes from c7 to c5.",
+      "14. Bxc5+: White's bishop takes the pawn on c5, giving check.",
+      "14... Kg8: Black's king goes from f8 to g8.",
+      "15. Re2: White's rook goes from e1 to e2.",
+      "15... h5: Black's pawn goes from h7 to h5.",
+      "16. Be7: White's bishop goes from c5 to e7.",
+      "Counting only these moves: White loses nothing; Black loses a pawn."
+    ]
+  },
+  {
+    "move": "15. Qc5+",
+    "side": "White",
+    "verdict": "Inaccuracy",
+    "phase": "Endgame",
+    "happened": [
+      "Gives check."
+    ],
+    "better": [
+      "Rb1 was better.",
+      "It wins a pawn."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, slightly better for White; after it, about equal.",
+    "played": [
+      "15. Qc5+: White's queen goes from d5 to c5, giving check.",
+      "15... Kg8: Black's king goes from f8 to g8.",
+      "16. Re7: White's rook goes from e1 to e7.",
+      "16... Rf8: Black's rook goes from a8 to f8.",
+      "17. Rfe1: White's rook goes from f1 to e1.",
+      "17... b6: Black's pawn goes from b7 to b6.",
+      "18. Qf5: White's queen goes from c5 to f5.",
+      "Nothing is taken in these moves."
+    ],
+    "preferred": [
+      "15. Rb1: White's rook goes from e1 to b1.",
+      "15... Qf6: Black's queen goes from b2 to f6.",
+      "16. Qxb7: White's queen takes the pawn on b7.",
+      "16... Re8: Black's rook goes from a8 to e8.",
+      "17. Rbe1: White's rook goes from b1 to e1.",
+      "17... Rxe1: Black's rook takes the rook on e1.",
+      "18. Rxe1: White's rook takes back on e1, capturing the rook.",
+      "Counting only these moves: White loses a rook; Black loses a pawn and a rook."
+    ]
+  },
+  {
+    "move": "16... c6",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Endgame",
+    "happened": [
+      "Moves the pawn out of danger."
+    ],
+    "better": [
+      "b6 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, about equal; after it, slightly better for White.",
+    "played": [
+      "16... c6: Black's pawn goes from c7 to c6.",
+      "17. Qxa7: White's queen takes the pawn on a7.",
+      "17... Rf8: Black's rook goes from a8 to f8.",
+      "18. a4: White's pawn goes from a2 to a4.",
+      "18... h5: Black's pawn goes from h7 to h5.",
+      "19. a5: White's pawn goes from a4 to a5.",
+      "19... Rh6: Black's rook goes from h8 to h6.",
+      "Counting only these moves: White loses nothing; Black loses a pawn."
+    ],
+    "preferred": [
+      "16... b6: Black's pawn goes from b7 to b6.",
+      "17. Qc6: White's queen goes from c5 to c6.",
+      "17... Rf8: Black's rook goes from a8 to f8.",
+      "18. Re8: White's rook goes from e1 to e8.",
+      "18... g6: Black's pawn goes from g7 to g6.",
+      "19. Re7: White's rook goes from e8 to e7.",
+      "19... h5: Black's pawn goes from h7 to h5.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "19. Re8+",
+    "side": "White",
+    "verdict": "Blunder",
+    "phase": "Endgame",
+    "happened": [
+      "Gives check.",
+      "Forks the king and the rook with the rook."
+    ],
+    "better": [
+      "Qf5 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, slightly better for White; after it, slightly better for Black.",
+    "played": [
+      "19. Re8+: White's rook goes from e7 to e8, giving check.",
+      "19... Rxe8: Black's rook takes the rook on e8.",
+      "20. Rxe8+: White's rook takes back on e8, capturing the rook, giving check.",
+      "20... Kh7: Black's king goes from g8 to h7.",
+      "21. Re7: White's rook goes from e8 to e7.",
+      "21... Rb8: Black's rook goes from h8 to b8.",
+      "22. Qd6: White's queen goes from c5 to d6.",
+      "Counting only these moves: White loses a rook; Black loses a rook."
+    ],
+    "preferred": [
+      "19. Qf5: White's queen goes from c5 to f5.",
+      "19... Rf8: Black's rook goes from a8 to f8.",
+      "20. Re8: White's rook goes from e7 to e8.",
+      "20... Qa3: Black's queen goes from a2 to a3.",
+      "21. c4: White's pawn goes from c2 to c4.",
+      "21... g6: Black's pawn goes from g7 to g6.",
+      "22. Qf6: White's queen goes from f5 to f6.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "19... Kh7",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Endgame",
+    "happened": [
+      "Moves the king out of check.",
+      "After 19… Kh7 20. R8e7 Rhf8 21. Rxb7 a5 22. Qxc6, Black has lost two pawns."
+    ],
+    "better": [
+      "Rxe8 was better.",
+      "It takes the rook on e8.",
+      "It keeps the material level."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, slightly better for Black; after it, about equal.",
+    "played": [
+      "19... Kh7: Black's king goes from g8 to h7.",
+      "20. R8e7: White's rook goes from e8 to e7.",
+      "20... Rhf8: Black's rook goes from h8 to f8.",
+      "21. Rxb7: White's rook takes the pawn on b7.",
+      "21... a5: Black's pawn goes from a7 to a5.",
+      "22. Qxc6: White's queen takes the pawn on c6.",
+      "22... a4: Black's pawn goes from a5 to a4.",
+      "Counting only these moves: White loses nothing; Black loses two pawns."
+    ],
+    "preferred": [
+      "19... Rxe8: Black's rook takes the rook on e8.",
+      "20. Rxe8+: White's rook takes back on e8, capturing the rook, giving check.",
+      "20... Kh7: Black's king goes from g8 to h7.",
+      "21. Re7: White's rook goes from e8 to e7.",
+      "21... Rb8: Black's rook goes from h8 to b8.",
+      "22. Qd6: White's queen goes from c5 to d6.",
+      "22... Qb1+: Black's queen goes from a2 to b1, giving check.",
+      "Counting only these moves: White loses a rook; Black loses a rook."
+    ]
+  },
+  {
+    "move": "18... Qg4",
+    "side": "Black",
+    "verdict": "Inaccuracy",
+    "phase": "Middlegame",
+    "happened": [
+      "Moves the queen out of danger.",
+      "Attacks the queen on f3 and offers to trade queens."
+    ],
+    "better": [
+      "Qd4 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, winning for Black; after it, clearly better for Black.",
+    "played": [
+      "18... Qg4: Black's queen goes from c4 to g4.",
+      "19. Qxg4+: White's queen takes the queen on g4, giving check.",
+      "19... Nxg4: Black's knight takes back on g4, capturing the queen.",
+      "20. f3: White's pawn goes from f2 to f3.",
+      "20... Na4: Black's knight goes from b6 to a4.",
+      "21. Bc4+: White's bishop goes from d3 to c4, giving check.",
+      "21... Kh8: Black's king goes from g8 to h8.",
+      "Counting only these moves: White loses a queen; Black loses a queen."
+    ],
+    "preferred": [
+      "18... Qd4: Black's queen goes from c4 to d4.",
+      "19. c3: White's pawn goes from c2 to c3.",
+      "19... Qc5: Black's queen goes from d4 to c5.",
+      "20. Nd2: White's knight goes from b1 to d2.",
+      "20... Nh5: Black's knight goes from f6 to h5.",
+      "21. Nb3: White's knight goes from d2 to b3.",
+      "21... Qd6: Black's queen goes from c5 to d6.",
+      "Nothing is taken in these moves."
+    ]
+  },
+  {
+    "move": "11. Bg5",
+    "side": "White",
+    "verdict": "Blunder",
+    "phase": "Middlegame",
+    "happened": [
+      "Attacks the knight on f6 and offers to trade the bishop for it.",
+      "After 11. Bg5 Na4 12. Qe5 Nxb2, White has lost a pawn."
+    ],
+    "better": [
+      "Be2 was better."
+    ],
+    "judgement": "The engine's judgement with best play: before the move, about equal; after it, clearly better for Black.",
+    "played": [
+      "11. Bg5: White's bishop goes from f4 to g5.",
+      "11... Na4: Black's knight goes from b6 to a4.",
+      "12. Qe5: White's queen goes from c5 to e5.",
+      "12... Nxb2: Black's knight takes the pawn on b2.",
+      "13. Rd2: White's rook goes from d1 to d2.",
+      "13... Bxf3: Black's bishop takes the knight on f3.",
+      "14. gxf3: White's pawn takes back on f3, capturing the bishop.",
+      "Counting only these moves: White loses a pawn and a knight; Black loses a bishop."
+    ],
+    "preferred": [
+      "11. Be2: White's bishop goes from f1 to e2.",
+      "11... Bxf3: Black's bishop takes the knight on f3.",
+      "12. Bxf3: White's bishop takes back on f3, capturing the bishop.",
+      "12... e5: Black's pawn goes from e7 to e5.",
+      "13. dxe5: White's pawn takes the pawn on e5.",
+      "13... Nfd7: Black's knight goes from f6 to d7.",
+      "14. Qa3: White's queen goes from c5 to a3.",
+      "Counting only these moves: White loses a knight; Black loses a bishop and a pawn."
+    ]
+  }
+]

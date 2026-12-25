@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MoveClass } from "@/lib/analysis/types";
 import type { ExplanationText } from "@/lib/explain/describe";
+import type { MoveStory } from "@/lib/explain/lineStory";
 import type { Phase } from "@/lib/explain/phase";
 import { commentKey, fetchComment, savedComment } from "@/lib/llm/client";
 import { notesFor } from "@/lib/llm/notes";
@@ -17,6 +18,8 @@ const CLASS_COLORS: Record<MoveClass, string> = {
   blunder: "text-danger",
 };
 
+const WEAK = new Set<MoveClass>(["inaccuracy", "mistake", "blunder"]);
+
 interface ExplanationProps {
   san: string;
   moveClass: MoveClass;
@@ -29,7 +32,13 @@ interface ExplanationProps {
    * Who moved and the move with its number ("18. Bxb6"). With it, a weak
    * move gets the "plain words" button; without it there is no AI wording.
    */
-  plain?: { move: string; side: "White" | "Black"; signedIn: boolean };
+  plain?: {
+    move: string;
+    side: "White" | "Black";
+    signedIn: boolean;
+    /** The engine's lines as facts, for a weak move that has no lesson. */
+    story?: MoveStory | null;
+  };
 }
 
 function Part({ heading, children }: { heading: string; children: React.ReactNode }) {
@@ -146,6 +155,7 @@ export function Explanation({ san, moveClass, phase, text, onShowBetter, plain }
             phase: s.phases[phase],
           },
           text,
+          WEAK.has(moveClass) ? plain.story : null,
         )
       : null;
   return (

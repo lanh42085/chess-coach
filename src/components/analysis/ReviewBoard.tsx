@@ -26,6 +26,7 @@ import type { EndReason } from "@/lib/chess/pgn";
 import { getEngine } from "@/lib/engine/stockfish";
 import { describeMove } from "@/lib/explain/describe";
 import { explainMove } from "@/lib/explain/explainMove";
+import { moveStory } from "@/lib/explain/lineStory";
 import { phasesOf } from "@/lib/explain/phase";
 import { showLine, showMove, type MoveStyle } from "@/lib/explain/words";
 import { fetchTablebase, inTablebase, type Tablebase } from "@/lib/tablebase";
@@ -364,6 +365,18 @@ export function ReviewBoard({
     return data ? describeMove(fens[ply - 1], data, moveStyle) : null;
   }, [report, evals, fens, moves, ply, moveStyle, phases, tables]);
 
+  // For a weak move with no lesson, the engine's two lines told as facts:
+  // the language model turns them into the explanation our rules lack.
+  const story = useMemo(() => {
+    const before = evals[ply - 1];
+    const after = evals[ply];
+    if (ply === 0 || !before || !after || explanation?.principle) return null;
+    const move = moves[ply - 1];
+    // "e8=Q" -> the engine writes that move as "e7e8q".
+    const promotion = move.san.match(/=([QRBN])/)?.[1].toLowerCase() ?? "";
+    return moveStory(fens[ply - 1], move.from + move.to + promotion, before, after);
+  }, [evals, fens, moves, ply, explanation]);
+
   // The same note for the last move of a tried line. It appears once the
   // engine has finished looking at the position after that move.
   const triedNote = useMemo(() => {
@@ -594,6 +607,7 @@ export function ReviewBoard({
                   move: `${fens[ply - 1].split(" ")[5]}${fens[ply - 1].split(" ")[1] === "w" ? "." : "..."} ${showMove(fens[ply - 1], moves[ply - 1].san, moveStyle, true)}`,
                   side: fens[ply - 1].split(" ")[1] === "w" ? "White" : "Black",
                   signedIn,
+                  story,
                 }}
               />
             ) : (

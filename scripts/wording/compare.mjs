@@ -1,5 +1,7 @@
 // Compare how two models reword the review's notes, on the sample moves in
 // samples.json. Run it with:  node scripts/wording/compare.mjs
+// Options:  --file=story-samples.json  (moves with no lesson, explained from
+// the engine's lines)   --only=sonnet   --limit=5
 // It reads ANTHROPIC_API_KEY from .env.local, never prints it, and writes
 // scripts/wording/out/compare.md. Each run costs real money (a few cents).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,8 +25,17 @@ const MODELS = [
   { id: "claude-haiku-5-5", name: "Haiku 5.5", price: [0.1, 0.5] },
   { id: "claude-sonnet-5-6", name: "Sonnet 5.6", price: [2, 10] },
 ];
-const limit = Number(process.argv[2]) || Infinity;
-const samples = JSON.parse(readFileSync("scripts/wording/samples.json", "utf8")).slice(0, limit);
+const option = (name) =>
+  process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const limit = Number(option("limit") ?? process.argv[2]) || Infinity;
+const file = option("file") ?? "samples.json";
+const only = option("only");
+if (only) {
+  const kept = MODELS.filter((model) => model.name.toLowerCase().includes(only.toLowerCase()));
+  MODELS.splice(0, MODELS.length, ...kept);
+}
+const samples = JSON.parse(readFileSync(`scripts/wording/${file}`, "utf8")).slice(0, limit);
+const outFile = `scripts/wording/out/${file === "samples.json" ? "compare" : file.replace(/\.json$/, "")}.md`;
 const client = new Anthropic();
 
 async function write(model, notes) {
@@ -57,6 +68,8 @@ for (const [index, notes] of samples.entries()) {
   const lines = [`## ${index + 1}. ${notes.move} · ${notes.verdict} · ${notes.phase}`, ""];
   const current = [...notes.happened, notes.idea, ...(notes.better ?? []), ...(notes.another ?? [])];
   lines.push(`**Now:** ${current.filter(Boolean).join(" ")}`, "");
+  // For a move with no lesson, show the facts the model was given.
+  if (notes.played) lines.push("```", notesText(notes).split("\n").slice(3).join("\n"), "```", "");
   results.forEach((result, at) => {
     const total = totals[at];
     total.ms += result.ms;
@@ -92,7 +105,7 @@ MODELS.forEach((model, at) => {
 });
 mkdirSync("scripts/wording/out", { recursive: true });
 writeFileSync(
-  "scripts/wording/out/compare.md",
+  outFile,
   [`# Wording comparison: ${samples.length} moves`, "", ...summary, "", ...sections].join("\n"),
 );
 console.log(summary.join("\n"));
