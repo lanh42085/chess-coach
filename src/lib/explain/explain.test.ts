@@ -149,7 +149,7 @@ describe("explainMove", () => {
       "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "g1", "f1", "mistake", "a1a8",
       mate(1, "a1a8"), cp(500, "g8f8"),
     );
-    expect(explanation.problem).toEqual({ tag: "missed-mate", moves: 1 });
+    expect(explanation.problem).toEqual({ tag: "back-rank", side: "missed", moves: 1 });
     expect(text.better).toContain("It leads to checkmate in 1.");
   });
 
@@ -435,7 +435,7 @@ describe("basic tactics", () => {
     );
     expect(text.tag).toBe("fork");
     expect(text.happened).toContain(
-      "This allows Nc2+, which forks the king and the rook with the knight.",
+      "This allows Nc2+: it forks the king and the rook with the knight.",
     );
   });
 
@@ -600,5 +600,120 @@ describe("defenders and threats", () => {
     );
     expect(text.tag).toBe("temptation");
     expect(text.happened).toContain("This looks active, but Qe1+ is a strong answer.");
+  });
+});
+
+describe("king safety", () => {
+  it("names a back-rank mate that was missed", () => {
+    const { text } = explain(
+      "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "h2",
+      "h3",
+      "blunder",
+      "e1e8",
+      mate(1, "e1e8"),
+      cp(500, "h7h6"),
+    );
+    expect(text.tag).toBe("back-rank");
+    expect(text.happened).toContain(
+      "There was a checkmate in 1 on the back rank: their king had no square to escape to.",
+    );
+  });
+
+  it("blames a rook that leaves the back rank", () => {
+    const { text } = explain(
+      "4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "d1",
+      "d7",
+      "blunder",
+      "g1f1",
+      cp(0, "g1f1"),
+      mate(-1, "e8e1"),
+    );
+    expect(text.tag).toBe("left-back-rank");
+    expect(text.happened).toContain(
+      "The rook leaves the back rank, and that allows checkmate in 1 there.",
+    );
+  });
+
+  it("says when an escape square would have saved the king", () => {
+    const fen = "4r1k1/5ppp/8/8/1B6/8/5PPP/6K1 w - - 0 1";
+    const luft = explain(fen, "b4", "c5", "blunder", "h2h3", cp(300, "h2h3"), mate(-1, "e8e1"));
+    expect(luft.text.tag).toBe("luft");
+    const plain = explain(fen, "b4", "c5", "blunder", "b4a5", cp(300, "b4a5"), mate(-1, "e8e1"));
+    expect(plain.text.tag).toBe("back-rank");
+  });
+
+  it("praises a pawn move that makes an escape square", () => {
+    const { text } = explain(
+      "4r1k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1",
+      "h2",
+      "h3",
+      "best",
+      "h2h3",
+      cp(-500, "h2h3"),
+      cp(-500, "e8e1", "g1h2"),
+    );
+    expect(text.happened).toEqual(["Gives the king an escape square."]);
+  });
+
+  it("names a mate that lures the defender away", () => {
+    // Qg4 Nxg4 Re8#: the knight was guarding e8.
+    const { text } = explain(
+      "6k1/5ppp/5n2/8/8/8/8/3QR1K1 w - - 0 1",
+      "g1",
+      "h1",
+      "blunder",
+      "d1g4",
+      mate(2, "d1g4", "f6g4", "e1e8"),
+      cp(300, "h7h6"),
+    );
+    expect(text.tag).toBe("lure-defender");
+    expect(text.happened).toContain(
+      "There was a checkmate in 2: a sacrifice pulls away the knight that guards the mating square.",
+    );
+  });
+
+  it("names a sacrifice on the pawns around the king", () => {
+    // Qxh7+ Kxh7 Rh1#
+    const { text } = explain(
+      "6rk/6pp/8/5P1Q/8/8/8/1K2R3 w - - 0 1",
+      "b1",
+      "a1",
+      "blunder",
+      "h5h7",
+      mate(2, "h5h7", "h8h7", "e1h1"),
+      cp(500, "g7g6"),
+    );
+    expect(text.tag).toBe("pawn-cover-sac");
+    expect(text.happened).toContain(
+      "There was a checkmate in 2, starting by giving up the queen for a pawn next to the king.",
+    );
+  });
+
+  it("warns about pushing a pawn in front of the king", () => {
+    const { text } = explain(
+      "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "g2",
+      "g4",
+      "inaccuracy",
+      "d1d7",
+      cp(50, "d1d7"),
+      cp(0, "g8f8"),
+    );
+    expect(text.tag).toBe("king-shield-pawn");
+  });
+
+  it("points at a king left in the middle", () => {
+    const fen = "4k3/4b3/2p5/3p4/4P3/8/8/4R1K1 w - - 0 20";
+    const explanation = explainMove({
+      fenBefore: fen,
+      move: playMove(fen, "g1", "h1")!,
+      report: { class: "inaccuracy", loss: 0.12, best: "e4d5" },
+      evalBefore: cp(80, "e4d5", "c6d5"),
+      evalAfter: cp(20, "d5e4"),
+      phase: "middlegame",
+    })!;
+    expect(describeMove(fen, explanation).tag).toBe("king-in-center");
   });
 });

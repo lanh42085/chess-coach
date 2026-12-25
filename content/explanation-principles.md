@@ -112,6 +112,16 @@ engine là gì, chưa giải thích vì sao nó mạnh. Còn lại chưa làm:
 
 ### Tấn công và bảo vệ vua
 
+Từ M5c-3 (src/lib/explain/kingSafety.ts) có trong code: `back-rank`, `luft`,
+`left-back-rank`, `lure-defender`, `pawn-cover-sac`, cùng hai dòng khai cuộc
+`king-shield-pawn` và `king-in-center`. Năm dòng đầu chỉ là đặt tên cho thế
+chiếu hết mà engine đã tìm ra (trong 3 nước): code đi theo dòng của engine
+tới nước chiếu hết rồi xem hình. Giới hạn: `back-rank` chưa đếm quân tấn công
+và bảo vệ ô vào; `king-shield-pawn` chỉ dựa trên việc engine chấm nước đẩy
+tốt là yếu, chưa chỉ ra đường tấn công nào mở ra; `king-in-center` chỉ nhận
+nước ăn bằng tốt mở cột d hoặc e. Chưa làm: `king-attack-order`,
+`mate-patterns`.
+
 | Tag | Dấu hiệu code kiểm tra | Nguyên tắc | Câu tự hỏi | Bậc | Gốc |
 |---|---|---|---|---|---|
 | `back-rank` | vua ở hàng cuối, các ô phía trước bị tốt mình chặn, xe hoặc hậu địch vào được hàng đó; đếm quân tấn công và bảo vệ ô vào | Vua không có lỗ thoát thì hàng cuối là điểm chết | "Vua tôi có ô thoát chưa? Quân nào đang giữ hàng cuối?" | B | F |

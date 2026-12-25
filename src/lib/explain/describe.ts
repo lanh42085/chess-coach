@@ -136,6 +136,8 @@ function factText(fact: Fact): string {
       return `${capital(tacticPhrase(fact.tactic))}.`;
     case "intermezzo":
       return fill(s.facts.intermezzo, { square: fact.square });
+    case "luft":
+      return s.facts.luft;
     case "castles":
       return s.facts.castles;
     case "develops":
@@ -172,6 +174,22 @@ function problemText(problem: Problem, style: MoveStyle): string {
     case "missed-mate":
     case "allowed-mate":
       return fill(s.problems[problem.tag], { moves: problem.moves });
+    case "back-rank":
+    case "lure-defender":
+    case "pawn-cover-sac":
+      return fill(s.mates[problem.tag][problem.side], {
+        moves: problem.moves,
+        piece: problem.piece ? s.pieces[problem.piece] : "",
+      });
+    case "luft":
+    case "left-back-rank":
+      return fill(s.mates[problem.tag], {
+        moves: problem.moves,
+        piece: problem.piece ? s.pieces[problem.piece] : "",
+      });
+    case "king-shield-pawn":
+    case "king-in-center":
+      return s.problems[problem.tag];
     case "fork":
     case "pin":
     case "skewer":

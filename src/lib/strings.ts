@@ -170,6 +170,7 @@ export const strings = {
       tradeOther: "Attacks the {piece} on {square} and offers to trade the {with} for it.",
       attacksDefended: "Attacks the {piece} on {square}, which is defended.",
       intermezzo: "An in-between move: the capture on {square} can wait.",
+      luft: "Gives the king an escape square.",
       castles: "Castles: the king is safer and the rook comes into play.",
       develops: "Brings the {piece} into the game.",
       centre: "Puts a pawn in the centre.",
@@ -197,6 +198,10 @@ export const strings = {
       "answer-threat":
         "The {piece} on {square} was under attack. This answers by {played}; {best} was the better way.",
       temptation: "This looks active, but {san} is a strong answer.",
+      "king-shield-pawn":
+        "This pawn was part of the wall in front of the king, and a pawn cannot go back.",
+      "king-in-center":
+        "Their king is still in the middle, and the engine's move opens the centre against it.",
       "lost-castling": "After this move the king can no longer castle.",
       "late-castling":
         "The king is still in the middle with a centre file open, and castling was possible.",
@@ -207,7 +212,7 @@ export const strings = {
         "This side has {mine} knights and bishops out, the opponent has {theirs}, and this move does not bring out another.",
       "opening-center": "This side has no pawn in the centre, and this move does nothing about it.",
     },
-    // Verb phrases, used as "Forks ...", "This allows Nc2+, which forks ..."
+    // Verb phrases, used as "Forks ...", "This allows Nc2+: it forks ..."
     // and "It forks ...".
     tactics: {
       fork: "forks {targets} with the {by}",
@@ -220,7 +225,7 @@ export const strings = {
       removeDefender: "takes the {defender} that was guarding the {target} on {square}",
       overloaded:
         "takes the {first} on {firstSquare}: the {defender} cannot guard both it and the {second} on {square}",
-      allowed: "This allows {san}, which {phrase}.",
+      allowed: "This allows {san}: it {phrase}.",
       missed: "This misses {name}.",
       better: "It {phrase}.",
       names: {
@@ -232,6 +237,30 @@ export const strings = {
         "attack-pinned": "the chance to attack a pinned piece",
         "remove-defender": "the chance to take a defender first",
         overloaded: "a defender with two jobs",
+      },
+    },
+    // Checkmates with a name. "allowed": the player walked into it.
+    mates: {
+      "back-rank": {
+        allowed:
+          "This allows checkmate in {moves} on the back rank: the king has no square to escape to.",
+        missed:
+          "There was a checkmate in {moves} on the back rank: their king had no square to escape to.",
+      },
+      luft: "This allows checkmate in {moves} on the back rank, and one pawn move would have given the king an escape square.",
+      "left-back-rank":
+        "The {piece} leaves the back rank, and that allows checkmate in {moves} there.",
+      "lure-defender": {
+        allowed:
+          "This allows checkmate in {moves}: a sacrifice pulls away the {piece} that guards the mating square.",
+        missed:
+          "There was a checkmate in {moves}: a sacrifice pulls away the {piece} that guards the mating square.",
+      },
+      "pawn-cover-sac": {
+        allowed:
+          "This allows checkmate in {moves}, starting with a {piece} given up for a pawn next to the king.",
+        missed:
+          "There was a checkmate in {moves}, starting by giving up the {piece} for a pawn next to the king.",
       },
     },
     // The four ways to answer an attack, as "-ing" phrases.
@@ -373,6 +402,34 @@ export const strings = {
       temptation: {
         principle: "Do not trust the first move that looks good: try the opponent's strongest reply.",
         question: "What is their strongest answer?",
+      },
+      "back-rank": {
+        principle: "A king with no escape square can be mated on its back rank.",
+        question: "Does the king have an escape square, and who guards the back rank?",
+      },
+      luft: {
+        principle: "Making an escape square for the king at the right moment is worth a move.",
+        question: "Should I give my king an escape square now?",
+      },
+      "left-back-rank": {
+        principle: "Check your own king before a rook or queen leaves home to capture or attack.",
+        question: "What is this piece guarding at home?",
+      },
+      "lure-defender": {
+        principle: "Find the piece that guards the mating square and pull it away.",
+        question: "Is only one piece guarding that square?",
+      },
+      "pawn-cover-sac": {
+        principle: "Look at every check, also the ones that give up a piece on the pawns around the king.",
+        question: "Have I looked at all the checks, sacrifices included?",
+      },
+      "king-shield-pawn": {
+        principle: "The pawns in front of the king are its wall: once pushed they never come back.",
+        question: "Does this pawn move open a way to my king?",
+      },
+      "king-in-center": {
+        principle: "When their king is still in the middle, open the centre files.",
+        question: "Their king has not castled: which file can I open?",
       },
       "trapped-piece": {
         principle:

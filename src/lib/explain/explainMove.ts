@@ -21,7 +21,20 @@ import {
   type PieceAt,
   type PieceType,
 } from "./board";
-import { openingFacts, openingProblem, type OpeningFact, type OpeningProblem } from "./opening";
+import {
+  backRankThreat,
+  isShieldPawn,
+  leftBackRank,
+  mateShape,
+  opensCentre,
+} from "./kingSafety";
+import {
+  canStillCastle,
+  openingFacts,
+  openingProblem,
+  type OpeningFact,
+  type OpeningProblem,
+} from "./opening";
 import type { Phase } from "./phase";
 import {
   lineShape,
@@ -50,6 +63,13 @@ export type LessonTag =
   | "intermezzo"
   | "answer-threat"
   | "temptation"
+  | "back-rank"
+  | "luft"
+  | "left-back-rank"
+  | "lure-defender"
+  | "pawn-cover-sac"
+  | "king-shield-pawn"
+  | "king-in-center"
   | OpeningProblem["tag"];
 
 /** Something the move does, good or neutral. */
@@ -65,6 +85,8 @@ export type Fact =
   | { kind: "tactic"; tactic: Shape }
   /** A capture on `square` was possible but something stronger came first. */
   | { kind: "intermezzo"; square: string }
+  /** A pawn move that takes away a back-rank mate. */
+  | { kind: "luft" }
   | OpeningFact;
 
 export type Problem =
@@ -86,6 +108,14 @@ export type Problem =
     }
   | { tag: "missed-capture"; piece: PieceType; square: string }
   | { tag: "missed-mate" | "allowed-mate"; moves: number }
+  /** A checkmate with a name. `piece`: the one that left, was lured or was given up. */
+  | {
+      tag: "back-rank" | "luft" | "left-back-rank" | "lure-defender" | "pawn-cover-sac";
+      side: "allowed" | "missed";
+      moves: number;
+      piece?: PieceType;
+    }
+  | { tag: "king-shield-pawn" | "king-in-center" }
   | {
       tag: ShapeTag;
       /** allowed: the opponent's reply does it; missed: the engine's move did. */
@@ -399,6 +429,9 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
 
   // A good move that takes a defender first, or lets a capture wait.
   const mated = played.san.endsWith("#");
+  const madeLuft =
+    played.piece === "p" && backRankThreat(fenBefore, mover) && !backRankThreat(move.fen, mover);
+  if (madeLuft) facts.push({ kind: "luft" });
   const ownShape = !mated && playedOutcome.net > 0 ? lineShape(fenBefore, [playedUci, ...replyLine]) : null;
   if (ownShape && tactics.length === 0) facts.push({ kind: "tactic", tactic: ownShape });
   const taken = input.previous?.san.includes("x") ? input.previous.to : null;
@@ -413,6 +446,22 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
   // uses; an opening rule is named only when nothing more concrete explains
   // the weak move.
   let problem: Problem | null = weak ? findProblem(input, played, mover) : null;
+  // Give the checkmate its name when it has one.
+  if (problem?.tag === "allowed-mate" || problem?.tag === "missed-mate") {
+    const side = problem.tag === "allowed-mate" ? "allowed" : "missed";
+    const shape =
+      side === "allowed" ? mateShape(move.fen, replyLine) : mateShape(fenBefore, bestLine);
+    const moves = problem.moves;
+    if (shape && shape.kind !== "back-rank") {
+      problem = { tag: shape.kind, side, moves, piece: shape.piece };
+    } else if (shape && side === "missed") {
+      problem = { tag: "back-rank", side, moves };
+    } else if (shape && leftBackRank(played)) {
+      problem = { tag: "left-back-rank", side, moves, piece: played.piece };
+    } else if (shape) {
+      problem = { tag: best && isShieldPawn(best) ? "luft" : "back-rank", side, moves };
+    }
+  }
   // A piece that hangs because its "defender" is pinned is its own lesson.
   if (problem?.tag === "hanging-piece" && reply) {
     const guard = pinnedGuard(reply);
@@ -426,8 +475,17 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
     }
   }
   if (weak && !problem) {
-    const allowed: Shape | null =
-      reply && worse ? (tacticsOf(reply)[0] ?? lineShape(move.fen, replyLine)) : null;
+    // The reply's shape counts when the line loses material, or when the
+    // engine calls the move a real mistake: then the shape is the reason
+    // even if the material only falls later.
+    const serious = report.class === "mistake" || report.class === "blunder";
+    const allowed: Shape | null = !reply
+      ? null
+      : worse
+        ? (tacticsOf(reply)[0] ?? lineShape(move.fen, replyLine))
+        : serious
+          ? (tacticsOf(reply)[0] ?? null)
+          : null;
     const tookBack = taken !== null && move.to === taken && played.captured !== undefined;
     if (tookBack && best && best.to !== taken && takesLater(fenBefore, bestLine, taken!)) {
       problem = { tag: "intermezzo", san: best.san, fen: fenBefore };
@@ -452,6 +510,9 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       };
     }
   }
+  if (weak && !problem && isShieldPawn(played) && !madeLuft) {
+    problem = { tag: "king-shield-pawn" };
+  }
   if (weak && !problem && input.phase && input.phase !== "endgame") {
     problem = openingProblem({
       fenBefore,
@@ -461,6 +522,12 @@ export function explainMove(input: ExplainInput): MoveExplanation | null {
       history: input.history ?? [],
       inOpening,
     });
+  }
+  // Their king is stuck in the middle and the engine opens the centre. In
+  // the opening every king is still there, so it must have lost castling.
+  const stuck = input.phase === "middlegame" || !canStillCastle(fenBefore, other(mover));
+  if (weak && !problem && best && input.phase !== "endgame" && stuck && opensCentre(best)) {
+    problem = { tag: "king-in-center" };
   }
   // The move made a threat of its own, and the reply shows it was not enough.
   const active = facts.some(
