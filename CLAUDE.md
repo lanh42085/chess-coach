@@ -20,7 +20,11 @@
   thay cho Supabase từ 23/12/2026 vì gói miễn phí rộng hơn), Vercel.
 - Mọi truy vấn DB đi qua máy chủ (route handler / server action); quyền truy
   cập kiểm tra trong code máy chủ, không gọi DB thẳng từ trình duyệt.
-- Giải thích nước đi: LLM chỉ DIỄN ĐẠT kết quả của engine, không tự tính cờ.
+- Giải thích nước đi (sửa 26/12/2026): nước nào quy tắc và engine của app
+  giải thích được thì dùng lời đó, LLM chỉ DIỄN ĐẠT lại, không tự tính cờ.
+  Riêng nước yếu mà quy tắc không tìm ra lý do thì LLM được nhìn thế cờ và
+  dòng engine để tự nêu LÝ DO; engine vẫn là trọng tài (LLM không được đổi
+  phán quyết hay đề xuất nước khác) và giao diện ghi rõ AI có thể sai.
   Gọi LLM qua route phía máy chủ, khóa API nằm trong biến môi trường.
 - Tên dự án và repo: chess-coach.
 - Ngôn ngữ sản phẩm giai đoạn 1: chỉ tiếng Anh (giao diện, lời giải thích,
@@ -37,7 +41,9 @@
 - LLM: Claude Sonnet 5.6 (model id claude-sonnet-5-6), chốt 25/12/2026 thay
   cho Haiku 5.5: so sánh trên 30 nước (scripts/wording) cho thấy Haiku hay
   thêm chi tiết cờ không có trong ghi chú. Chỉ gọi LLM cho nước có lỗi; nước
-  ổn giữ câu mẫu.
+  ổn giữ câu mẫu. Phần nêu lý do dùng Claude Opus 5.6 (claude-opus-5-6): thử
+  trên 17 nước, Opus sai 1 câu, Sonnet sai 2. Tối đa 40 lần gọi mỗi ngày mỗi
+  tài khoản.
 - Sách nền (chốt 24/12/2026): Learning Chess Step 1-6 (sách bài tập) làm khung
   chủ đề và thứ tự; Silman's Complete Endgame Course làm khung tàn cuộc theo
   elo; Bobby Fischer Teaches Chess cho chiếu hết và cách dạy từng bước nhỏ.

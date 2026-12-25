@@ -238,15 +238,16 @@ này là thua".
   nước tốt hơn, dòng engine) và viết lại thành 1 đến 4 câu. Nó không thấy bàn
   cờ và không được thêm nhận định cờ nào.
 - Chỉ gọi cho nước có lỗi. Nước ổn giữ câu mẫu.
-- Nước yếu mà quy tắc không tìm ra bài học ("no simple reason"): code đọc hai
-  dòng engine đã có (nước đã đi kèm câu trả lời mạnh nhất, và dòng engine
-  chọn), viết ra từng nước ai ăn gì, chiếu, phong cấp, đếm quân mỗi bên mất,
-  và đổi điểm engine ra lời. LLM chỉ được kể lại các dữ kiện đó, không được
-  thêm lý do hay bài học. Thử trên 17 nước thật: không câu nào sai dữ kiện,
-  khoảng một nửa cho thấy rõ lý do. Giới hạn: dòng engine bị cắt sau 7 nước
-  nên có lúc dừng giữa một chuỗi ăn quân; lỗi thuần vị trí vẫn chưa giải
-  thích được.
-- Chỉ người đã đăng nhập, chỉ khi bấm nút, tối đa 100 lần mỗi ngày mỗi tài
+- Nước yếu mà quy tắc không tìm ra bài học ("no simple reason"): nút "Explain
+  why". Trình duyệt gửi thế cờ (FEN), nước đã đi, hai dòng engine và điểm
+  engine; máy chủ tự dựng lại danh sách quân và các dòng bằng luật cờ rồi
+  hỏi Claude Opus 5.6 vì sao nước đó kém hơn. Engine là trọng tài: model
+  không được cãi phán quyết hay đề xuất nước khác, lý do phải chỉ vào một
+  nước trong dòng engine. Thử trên 17 nước thật (scripts/wording/reason.mjs):
+  Opus sai 1 câu, Sonnet sai 2. Giao diện ghi "It can be wrong." Cách thử
+  trước đó, chỉ cho model kể lại dòng engine, đúng dữ kiện nhưng không nêu
+  được lý do nên đã bỏ.
+- Chỉ người đã đăng nhập, chỉ khi bấm nút, tối đa 40 lần mỗi ngày mỗi tài
   khoản. Câu đã viết được nhớ trong trình duyệt để không trả tiền hai lần.
 - Lưới an toàn: câu trả lời có nước đi hoặc ô cờ không nằm trong ghi chú, hay
   dài quá 90 từ, thì bị bỏ và giữ câu mẫu. Lưới này không bắt được nhận định

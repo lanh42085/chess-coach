@@ -1,11 +1,10 @@
 import { useState } from "react";
 import type { MoveClass } from "@/lib/analysis/types";
 import type { ExplanationText } from "@/lib/explain/describe";
-import type { MoveStory } from "@/lib/explain/lineStory";
 import type { Phase } from "@/lib/explain/phase";
-import { commentKey, fetchComment, savedComment } from "@/lib/llm/client";
+import { commentKey, fetchComment, savedComment, type Ask } from "@/lib/llm/client";
 import { notesFor } from "@/lib/llm/notes";
-import type { MoveNotes } from "@/lib/llm/prompt";
+import type { ReasonRequest } from "@/lib/llm/reason";
 import { strings } from "@/lib/strings";
 
 const s = strings.explain;
@@ -36,8 +35,11 @@ interface ExplanationProps {
     move: string;
     side: "White" | "Black";
     signedIn: boolean;
-    /** The engine's lines as facts, for a weak move that has no lesson. */
-    story?: MoveStory | null;
+    /**
+     * The position and the engine's lines, for a weak move with no lesson:
+     * the AI is then asked for the reason instead of a rewording.
+     */
+    engine?: Pick<ReasonRequest, "fen" | "move" | "reply" | "best" | "before" | "after"> | null;
   };
 }
 
@@ -62,24 +64,26 @@ type Wording =
  */
 function Notes({
   text,
-  notes,
+  ask: request,
   signedIn,
 }: {
   text: ExplanationText;
-  notes: MoveNotes | null;
+  ask: Ask | null;
   signedIn: boolean;
 }) {
+  // A reason adds to our notes; a rewording takes their place.
+  const why = request !== null && "reason" in request;
   // A comment written earlier for the same notes is shown at once, for free.
   const [wording, setWording] = useState<Wording>(() => {
-    const saved = notes ? savedComment(notes) : null;
+    const saved = request ? savedComment(request) : null;
     return saved ? { state: "done", comment: saved } : { state: "idle" };
   });
   const [original, setOriginal] = useState(false);
 
   async function ask() {
-    if (!notes) return;
+    if (!request) return;
     setWording({ state: "loading" });
-    const result = await fetchComment(notes);
+    const result = await fetchComment(request);
     if ("comment" in result) setWording({ state: "done", comment: result.comment });
     else setWording({ state: "error", error: result.error === "limit" ? "limit" : "failed" });
   }
@@ -88,11 +92,11 @@ function Notes({
   return (
     <>
       {done && (
-        <Part heading={s.plain.heading}>
+        <Part heading={why ? s.plain.whyHeading : s.plain.heading}>
           <p>{wording.comment}</p>
           <p className="mt-1 text-xs text-muted">
-            {s.plain.note}{" "}
-            {!original && (
+            {why ? s.plain.whyNote : s.plain.note}{" "}
+            {!original && !why && (
               <button
                 type="button"
                 onClick={() => setOriginal(true)}
@@ -104,12 +108,15 @@ function Notes({
           </p>
         </Part>
       )}
-      {(!done || original) && (
+      {(!done || original || why) && (
         <>
           <Part heading={s.headings.happened}>
-            {text.happened.map((sentence) => (
-              <p key={sentence}>{sentence}</p>
-            ))}
+            {text.happened
+              // Once the AI has given the reason, our "no simple reason" is out of date.
+              .filter((sentence) => !(done && why && sentence === s.noReason))
+              .map((sentence) => (
+                <p key={sentence}>{sentence}</p>
+              ))}
           </Part>
           {text.principle && (
             <Part heading={s.headings.idea}>
@@ -118,7 +125,7 @@ function Notes({
           )}
         </>
       )}
-      {notes && !done && (
+      {request && !done && (
         <div className="mt-2">
           {signedIn ? (
             <button
@@ -127,7 +134,7 @@ function Notes({
               disabled={wording.state === "loading"}
               className="rounded-md border border-line px-3 py-1.5 font-medium text-accent transition hover:border-accent disabled:opacity-60"
             >
-              {wording.state === "loading" ? s.plain.loading : s.plain.button}
+              {wording.state === "loading" ? s.plain.loading : why ? s.plain.whyButton : s.plain.button}
             </button>
           ) : (
             <p className="text-xs text-muted">{s.plain.guest}</p>
@@ -145,19 +152,25 @@ function Notes({
 
 /** The coach's note on one move: what happened, the idea, the better move, a question. */
 export function Explanation({ san, moveClass, phase, text, onShowBetter, plain }: ExplanationProps) {
+  const verdict = strings.analysis.classes[moveClass];
   const notes =
     plain && text
-      ? notesFor(
-          {
-            move: plain.move,
-            side: plain.side,
-            verdict: strings.analysis.classes[moveClass],
-            phase: s.phases[phase],
-          },
-          text,
-          WEAK.has(moveClass) ? plain.story : null,
-        )
+      ? notesFor({ move: plain.move, side: plain.side, verdict, phase: s.phases[phase] }, text)
       : null;
+  // What the AI can be asked about this move: our notes in plain words when
+  // the rules found a lesson; the reason itself when they found none.
+  let ask: Ask | null = notes ? { notes } : null;
+  if (!ask && plain?.engine && text && WEAK.has(moveClass) && !text.alternative) {
+    ask = {
+      reason: {
+        ...plain.engine,
+        verdict,
+        phase: s.phases[phase],
+        // "No simple reason" is our own shrug, not a fact about the game.
+        noticed: text.happened.filter((sentence) => sentence !== s.noReason),
+      },
+    };
+  }
   return (
     <>
       <p className="flex items-baseline justify-between gap-2">
@@ -170,9 +183,9 @@ export function Explanation({ san, moveClass, phase, text, onShowBetter, plain }
         <>
           {/* The key gives every move its own state: a new move starts fresh */}
           <Notes
-            key={notes ? commentKey(notes) : "none"}
+            key={ask ? commentKey(ask) : "none"}
             text={text}
-            notes={notes}
+            ask={ask}
             signedIn={plain?.signedIn ?? false}
           />
           {text.better.length > 0 && (

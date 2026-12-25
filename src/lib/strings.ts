@@ -159,6 +159,10 @@ export const strings = {
       original: "Show the original notes",
       limit: "You have used today's AI explanations. They come back tomorrow.",
       failed: "Could not write it this time. The notes above are still correct.",
+      // For a weak move our rules cannot explain: the AI gives the reason.
+      whyButton: "Explain why",
+      whyHeading: "Why",
+      whyNote: "AI's reading of the position and the engine's lines. It can be wrong.",
       guest: "Sign in to have mistakes explained in plain words.",
     },
     headings: {
@@ -380,20 +384,9 @@ export const strings = {
       mate: ", checkmate",
       turn: "{number} {side}: {move}",
     },
-    // An engine line told as facts. Sent to the language model, not shown.
-    story: {
-      goes: "{number} {san}: {side}'s {piece} goes from {from} to {square}",
-      takes: "{number} {san}: {side}'s {piece} takes the {captured} on {square}",
-      takesBack: "{number} {san}: {side}'s {piece} takes back on {square}, capturing the {captured}",
-      castles: "{number} {san}: {side} castles",
-      promotes: " and becomes a {promoted}",
-      check: ", giving check",
-      mate: ", giving checkmate",
-      nothingTaken: "Nothing is taken in these moves.",
-      balance: "Counting only these moves: {white}; {black}.",
-      loses: "{side} loses {pieces}",
-      losesNothing: "{side} loses nothing",
-      judgement: "The engine's judgement with best play: before the move, {before}; after it, {after}.",
+    // The engine's judgement in words. Sent to the language model, not shown.
+    reason: {
+      judgement: "before the move, {before}; after it, {after}",
       judge: {
         equal: "about equal",
         slight: "slightly better for {side}",

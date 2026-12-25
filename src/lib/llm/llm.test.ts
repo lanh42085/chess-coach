@@ -79,26 +79,6 @@ describe("notes built from the review", () => {
     });
   });
 
-  it("uses the engine's lines when there is no lesson", () => {
-    const story = { judgement: "J.", played: ["4. dxe5: White's pawn takes the pawn on e5."], better: ["B."] };
-    const bare = {
-      ...text,
-      principle: null,
-      happened: ["Pins the knight.", "The engine prefers another move here, but there is no simple reason to point at yet."],
-    };
-    expect(notesFor(label, bare, story)).toEqual({
-      ...label,
-      happened: ["Pins the knight."],
-      better: ["Qxc3 was better.", "It takes the knight on c3."],
-      judgement: "J.",
-      played: story.played,
-      preferred: ["B."],
-    });
-    expect(notesFor(label, bare)).toBeNull();
-    // A lesson, when there is one, is all the model needs.
-    expect(notesFor(label, text, story)?.played).toBeUndefined();
-  });
-
   it("asks nothing for a move that was fine", () => {
     expect(notesFor(label, { ...text, principle: null })).toBeNull();
     expect(notesFor(label, { ...text, alternative: true })).toBeNull();
@@ -123,13 +103,6 @@ describe("notes arriving at the server", () => {
     });
   });
 
-  it("accepts the engine's lines in place of a lesson", () => {
-    const story = { ...good, idea: undefined, happened: [], judgement: "J.", played: ["a"], preferred: [] };
-    expect(parseNotes(story)?.played).toEqual(["a"]);
-    expect(parseNotes({ ...story, played: undefined })).toBeNull();
-    expect(parseNotes({ ...good, played: ["a"] })).toBeNull();
-  });
-
   it("rejects anything else", () => {
     expect(parseNotes(null)).toBeNull();
     expect(parseNotes("text")).toBeNull();
@@ -137,7 +110,7 @@ describe("notes arriving at the server", () => {
     expect(parseNotes({ ...good, idea: undefined })).toBeNull();
     expect(parseNotes({ ...good, happened: [] })).toBeNull();
     expect(parseNotes({ ...good, happened: ["x".repeat(401)] })).toBeNull();
-    expect(parseNotes({ ...good, happened: Array(13).fill("a") })).toBeNull();
+    expect(parseNotes({ ...good, happened: Array(9).fill("a") })).toBeNull();
     expect(parseNotes({ ...good, better: [42] })).toBeNull();
     expect(parseNotes({ ...good, move: "x".repeat(41) })).toBeNull();
   });
