@@ -14,9 +14,9 @@ export default function Page() {
         <p className="mt-2 text-muted">{s.intro}</p>
       </header>
       <div className="grid w-full max-w-3xl grid-cols-3 gap-6">
-        {/* No href yet: online play is phase 2, the computer opponent is M6. */}
+        {/* No href yet: online play is phase 2. */}
         <OptionCard icon="♟" {...s.person} />
-        <OptionCard icon="♜" {...s.computer} />
+        <OptionCard icon="♜" href="/play/computer" {...s.computer} />
         <OptionCard icon="♗" href="/board" {...s.freeBoard} />
       </div>
       <Link href="/" className="text-accent underline underline-offset-4">

@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 import { firstGame, gameFromPgn, parsePgn, pgnDate } from "./pgn";
 
@@ -189,5 +190,27 @@ describe("gameEnd", () => {
   it("gives unknown without a Termination tag, and null without a result", async () => {
     expect((await end('[Result "1-0"]\n\n1. e4 e5 1-0'))?.reason).toBe("unknown");
     expect(await end("1. e4 e5 *")).toBeNull();
+  });
+});
+
+describe("a game against the computer", () => {
+  it("keeps the players' names and a resignation", async () => {
+    const { gameEnd, gameFromPgn, parsePgn, pgnFromMoves } = await import("./pgn");
+    const chess = new Chess();
+    const moves = ["e4", "e5", "Nf3"].map((san) => {
+      const move = chess.move(san);
+      return { san: move.san, from: move.from, to: move.to, fen: move.after };
+    });
+    const pgn = pgnFromMoves(moves, {
+      result: "1-0",
+      white: "Computer (Casual)",
+      black: "You",
+      termination: "Black resigned",
+    });
+    const stored = gameFromPgn(pgn);
+    expect(stored.ok && stored.game.white.name).toBe("Computer (Casual)");
+    expect(stored.ok && stored.game.black.name).toBe("You");
+    const parsed = parsePgn(pgn);
+    expect(parsed.ok && gameEnd(parsed)).toEqual({ reason: "resignation", result: "1-0" });
   });
 });

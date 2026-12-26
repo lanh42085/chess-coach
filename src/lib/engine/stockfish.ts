@@ -19,6 +19,16 @@ export interface AnalyzeOptions {
   onUpdate?: (evaluation: PositionEval) => void;
 }
 
+export interface ChooseOptions {
+  depth: number;
+  lines: number;
+  /** Stockfish's "Skill Level": 20 is full strength, 0 the weakest. */
+  skill: number;
+  signal?: AbortSignal;
+}
+
+const FULL_SKILL = 20;
+
 class Engine {
   private worker: Worker;
   private ready: Promise<void>;
@@ -26,6 +36,7 @@ class Engine {
   // Requests wait in line: the engine can only think about one position.
   private queue: Promise<unknown> = Promise.resolve();
   private currentLines = 1;
+  private currentSkill = FULL_SKILL;
 
   constructor() {
     this.worker = new Worker(ENGINE_URL);
@@ -52,13 +63,37 @@ class Engine {
     });
   }
 
+  /** What the engine thinks of a position, at full strength. */
   analyze(fen: string, options: AnalyzeOptions): Promise<PositionEval> {
-    const run = async (): Promise<PositionEval> => {
+    return this.search(fen, { ...options, skill: FULL_SKILL }).then(({ depth, lines }) => ({
+      depth,
+      lines,
+    }));
+  }
+
+  /**
+   * A move to play against a person. `best` is the move the engine settles
+   * on: below full skill it deliberately is not always its strongest line.
+   */
+  chooseMove(fen: string, options: ChooseOptions): Promise<{ best: string | null; lines: EngineLine[] }> {
+    return this.search(fen, options).then(({ best, lines }) => ({ best, lines }));
+  }
+
+  private search(
+    fen: string,
+    options: AnalyzeOptions & { skill: number },
+  ): Promise<PositionEval & { best: string | null }> {
+    const run = async (): Promise<PositionEval & { best: string | null }> => {
       await this.ready;
       if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
       if (options.lines !== this.currentLines) {
         this.send(`setoption name MultiPV value ${options.lines}`);
         this.currentLines = options.lines;
+      }
+      // Set on every change, so a review after a game is back at full strength.
+      if (options.skill !== this.currentSkill) {
+        this.send(`setoption name Skill Level value ${options.skill}`);
+        this.currentSkill = options.skill;
       }
 
       const turn = turnOf(fen);
@@ -68,7 +103,7 @@ class Engine {
       let pending: EngineLine[] = [];
       let pendingDepth = 0;
 
-      return new Promise<PositionEval>((resolve, reject) => {
+      return new Promise<PositionEval & { best: string | null }>((resolve, reject) => {
         const stop = () => this.send("stop");
         options.signal?.addEventListener("abort", stop, { once: true });
 
@@ -96,14 +131,15 @@ class Engine {
             };
             return;
           }
-          if (parseBestMove(line) !== null) {
+          const best = parseBestMove(line);
+          if (best !== null) {
             this.listener = null;
             options.signal?.removeEventListener("abort", stop);
             if (options.signal?.aborted) {
               reject(new DOMException("Aborted", "AbortError"));
             } else {
               commit();
-              resolve({ depth, lines });
+              resolve({ depth, lines, best: best === "(none)" ? null : best });
             }
           }
         };

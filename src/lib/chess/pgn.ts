@@ -131,11 +131,23 @@ export function gameEnd(
  */
 export function pgnFromMoves(
   moves: readonly PlayedMove[],
-  options: { startFen?: string; result?: GameResult; playedAt?: Date; event?: string } = {},
+  options: {
+    startFen?: string;
+    result?: GameResult;
+    playedAt?: Date;
+    event?: string;
+    /** The players' names. */
+    white?: string;
+    black?: string;
+    /** How it ended when the board does not show it, e.g. "White resigned". */
+    termination?: string;
+  } = {},
 ): string {
-  const { startFen = START_FEN, result = "*", playedAt, event } = options;
+  const { startFen = START_FEN, result = "*", playedAt, event, white, black, termination } = options;
   const headers: [string, string][] = [];
   if (event) headers.push(["Event", event]);
+  if (white) headers.push(["White", white]);
+  if (black) headers.push(["Black", black]);
   if (playedAt) {
     // "2026-12-24T09:30:15.000Z" -> date "2026.12.24" and time "09:30:15"
     const iso = playedAt.toISOString();
@@ -143,6 +155,7 @@ export function pgnFromMoves(
     headers.push(["UTCTime", iso.slice(11, 19)]);
   }
   headers.push(["Result", result]);
+  if (termination) headers.push(["Termination", termination]);
   if (startFen !== START_FEN) headers.push(["SetUp", "1"], ["FEN", startFen]);
 
   // FEN field 2 is the side to move, field 6 the move number.
