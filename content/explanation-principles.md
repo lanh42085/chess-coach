@@ -254,11 +254,20 @@ này là thua".
   viết bằng lời, nên độ tin cậy chủ yếu đến từ model và prompt.
 - Người dùng luôn xem lại được ghi chú gốc bằng "Show the original notes".
 
-## Tổng kết cuối ván
+## Tổng kết cuối ván (M5e-2)
 
-Mỗi giai đoạn chọn **một** bài học: lỗi có mức tụt xác suất thắng lớn nhất
-trong giai đoạn đó. Nếu cùng một tag xuất hiện từ hai lần trở lên trong ván,
-tag đó được ưu tiên, vì lỗi lặp lại là điểm yếu thật.
+Hiện dưới biểu đồ khi engine chấm xong, cho từng bên (nút White / Black).
+Tính hoàn toàn bằng quy tắc, không gọi LLM, nên khách cũng xem được.
+
+- Số nước yếu theo giai đoạn (khai cuộc, trung cuộc, tàn cuộc).
+- 3 nước làm tụt xác suất thắng nhiều nhất; bấm vào thì bàn cờ nhảy tới đó.
+- Bài học: gom nước yếu theo tag, tag gặp nhiều lần xếp trước, bằng nhau thì
+  tag tốn nhiều hơn xếp trước; hiện tối đa 3, mỗi bài học là câu nguyên tắc
+  của tag đó kèm các nước liên quan.
+- Nước yếu không có tag chỉ đếm số lượng ("no simple lesson").
+- "For your next game": câu hỏi tự kiểm của bài học đứng đầu.
+- Dữ liệu (src/lib/explain/summary.ts) có sẵn tag, giai đoạn, mức tụt của
+  từng nước yếu, để mốc bài tập sau này lưu thành điểm yếu. Chưa lưu vào DB.
 
 ## Việc còn mở
 

@@ -2,7 +2,7 @@
 
 // The review screen for one finished game: the board, the engine's verdict
 // on every move, and the freedom to try a different move at any point.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/board/Board";
 import { BoardControls } from "@/components/board/BoardControls";
 import { MoveList } from "@/components/board/MoveList";
@@ -25,8 +25,9 @@ import {
 import type { EndReason } from "@/lib/chess/pgn";
 import { getEngine } from "@/lib/engine/stockfish";
 import { describeMove } from "@/lib/explain/describe";
-import { explainMove } from "@/lib/explain/explainMove";
+import { explainMove, type LessonTag } from "@/lib/explain/explainMove";
 import { phasesOf } from "@/lib/explain/phase";
+import { summarizeGame } from "@/lib/explain/summary";
 import { showLine, showMove, type MoveStyle } from "@/lib/explain/words";
 import { fetchTablebase, inTablebase, type Tablebase } from "@/lib/tablebase";
 import type { GameResult } from "@/lib/importers/types";
@@ -35,6 +36,7 @@ import { authClient } from "@/lib/auth/client";
 import { strings } from "@/lib/strings";
 import { AnalysisSummary } from "./AnalysisSummary";
 import { EvalBar } from "./EvalBar";
+import { GameSummary } from "./GameSummary";
 import { Explanation } from "./Explanation";
 import { EvalGraph } from "./EvalGraph";
 
@@ -364,6 +366,73 @@ export function ReviewBoard({
     return data ? describeMove(fens[ply - 1], data, moveStyle) : null;
   }, [report, evals, fens, moves, ply, moveStyle, phases, tables]);
 
+  // ---- The whole game at a glance ----------------------------------------
+  // Once every move is judged, find the lesson behind each weak move (the
+  // same rules as the note above) and count them up for both sides. Finding
+  // a lesson takes a moment, so it is done one move at a time between screen
+  // updates instead of freezing the page, and each answer is kept.
+  const [tags, setTags] = useState<(LessonTag | null)[] | null>(null);
+  const lessonCache = useRef(
+    new Map<number, { table: Tablebase | null | undefined; tag: LessonTag | null }>(),
+  );
+  useEffect(() => {
+    if (!finished) return;
+    const cache = lessonCache.current;
+    // Good moves carry no lesson, so only the weak ones need the work; a move
+    // is redone when the endgame tablebase has since answered for it.
+    const todo = moves.flatMap((_, index) => {
+      const moveClass = reports[index]?.class;
+      if (!moveClass || moveClass === "best" || moveClass === "good") return [];
+      const known = cache.get(index);
+      return known && known.table === tables[fens[index]] ? [] : [index];
+    });
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      if (cancelled) return;
+      const index = todo.shift();
+      if (index === undefined) {
+        setTags(moves.map((_, at) => cache.get(at)?.tag ?? null));
+        return;
+      }
+      const moveReport = reports[index];
+      const before = evals[index];
+      const after = evals[index + 1];
+      const table = tables[fens[index]];
+      const data =
+        moveReport && before && after
+          ? explainMove({
+              fenBefore: fens[index],
+              move: moves[index],
+              previous: moves[index - 1],
+              report: moveReport,
+              evalBefore: before,
+              evalAfter: after,
+              history: moves.slice(0, index),
+              phase: phases[index],
+              tablebase: table,
+            })
+          : null;
+      cache.set(index, { table, tag: data?.problem?.tag ?? null });
+      timer = setTimeout(step, 0);
+    };
+    timer = setTimeout(step, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [finished, moves, reports, evals, fens, phases, tables]);
+  const summary = useMemo(
+    // The part of the game shown beside a move is that of the position after it.
+    () => (tags ? summarizeGame(fens, reports, phases.slice(1), tags) : null),
+    [tags, fens, reports, phases],
+  );
+  /** "12. Nf3" or "12... Nf6" for move `at` of the game. */
+  const moveLabel = (at: number) => {
+    const [, mover, , , , number] = fens[at - 1].split(" ");
+    return `${number}${mover === "w" ? "." : "..."} ${showMove(fens[at - 1], moves[at - 1].san, moveStyle, true)}`;
+  };
+
   // For a weak move with no lesson: the position and the engine's own lines
   // and scores, so the AI can be asked why the move is worse.
   const engine = useMemo(() => {
@@ -610,7 +679,7 @@ export function ReviewBoard({
                 plain={{
                   // The move number comes from the position, so games that
                   // start from a set-up position are numbered correctly.
-                  move: `${fens[ply - 1].split(" ")[5]}${fens[ply - 1].split(" ")[1] === "w" ? "." : "..."} ${showMove(fens[ply - 1], moves[ply - 1].san, moveStyle, true)}`,
+                  move: moveLabel(ply),
                   side: fens[ply - 1].split(" ")[1] === "w" ? "White" : "Black",
                   signedIn,
                   engine,
@@ -679,8 +748,24 @@ export function ReviewBoard({
       </div>
 
       {finished && (
-        <div className="max-w-sm rounded-md border border-line bg-surface px-4 py-3">
-          <AnalysisSummary counts={counts} />
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="w-full max-w-sm rounded-md border border-line bg-surface px-4 py-3">
+            <AnalysisSummary counts={counts} />
+          </div>
+          {summary && (
+            <div className="min-w-72 flex-1 rounded-md border border-line bg-surface px-4 py-3">
+              <GameSummary
+                summary={summary}
+                initialSide={initialOrientation}
+                label={moveLabel}
+                onSelect={(target) => {
+                  goTo(target);
+                  // The summary sits below the board: bring the board back into view.
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

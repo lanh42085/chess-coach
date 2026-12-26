@@ -125,6 +125,21 @@ export const strings = {
       blunder: "Blunder",
     },
     summary: { heading: "Move quality", white: "White", black: "Black" },
+    // The end-of-game summary for one side.
+    recap: {
+      heading: "Game summary",
+      clean: "No inaccuracies, mistakes or blunders. A clean game.",
+      where: "Where the weak moves came",
+      key: "Costliest moves",
+      lessons: "Lessons from this game",
+      noLessons: "The weak moves here have no simple lesson. Open each one to see the engine's line.",
+      once: "Once:",
+      times: "{count} times:",
+      unexplainedOne: "{count} more weak move has no simple lesson.",
+      unexplained: "{count} more weak moves have no simple lesson.",
+      next: "For your next game",
+      ask: "Before each move, ask yourself:",
+    },
     // Shown at the last move. "white"/"black" is the side that lost.
     gameEnd: {
       heading: "Game over",
