@@ -125,6 +125,19 @@ export function gameEnd(
   return { reason, result };
 }
 
+/** How often the player asked for a hint or took a move back. */
+export interface HelpUsed {
+  hints: number;
+  takeBacks: number;
+}
+
+/** The help recorded in a game's tags; null when there was none. */
+export function helpUsed(headers: Record<string, string>): HelpUsed | null {
+  const read = (value: string | undefined) => (value && /^\d{1,4}$/.test(value) ? Number(value) : 0);
+  const help = { hints: read(headers.Hints), takeBacks: read(headers.TakeBacks) };
+  return help.hints || help.takeBacks ? help : null;
+}
+
 /**
  * Write a game played on our own board as PGN text, so it can be stored and
  * reviewed exactly like an imported game.
@@ -141,9 +154,11 @@ export function pgnFromMoves(
     black?: string;
     /** How it ended when the board does not show it, e.g. "White resigned". */
     termination?: string;
+    /** Help the player used against the computer; written only when not zero. */
+    help?: HelpUsed;
   } = {},
 ): string {
-  const { startFen = START_FEN, result = "*", playedAt, event, white, black, termination } = options;
+  const { startFen = START_FEN, result = "*", playedAt, event, white, black, termination, help } = options;
   const headers: [string, string][] = [];
   if (event) headers.push(["Event", event]);
   if (white) headers.push(["White", white]);
@@ -156,6 +171,9 @@ export function pgnFromMoves(
   }
   headers.push(["Result", result]);
   if (termination) headers.push(["Termination", termination]);
+  // Our own tags: PGN allows extra ones, and other programs ignore them.
+  if (help?.hints) headers.push(["Hints", String(help.hints)]);
+  if (help?.takeBacks) headers.push(["TakeBacks", String(help.takeBacks)]);
   if (startFen !== START_FEN) headers.push(["SetUp", "1"], ["FEN", startFen]);
 
   // FEN field 2 is the side to move, field 6 the move number.

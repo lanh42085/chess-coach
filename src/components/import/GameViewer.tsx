@@ -3,7 +3,7 @@
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ReviewBoard } from "@/components/analysis/ReviewBoard";
-import { gameEnd, parsePgn } from "@/lib/chess/pgn";
+import { gameEnd, helpUsed, parsePgn } from "@/lib/chess/pgn";
 import type { PlayerInfo } from "@/lib/importers/types";
 import { saveGame, useStoredGame } from "@/lib/storage/games";
 import { fetchMyGame } from "@/lib/storage/remote";
@@ -56,6 +56,7 @@ export function GameViewer({ params }: { params: Promise<{ id: string }> }) {
     return missingId === gameId ? <Message text={s.notFound} /> : null;
   }
   if (!parsed?.ok) return <Message text={s.unreadable} />;
+  const help = helpUsed(parsed.headers);
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
@@ -75,6 +76,8 @@ export function GameViewer({ params }: { params: Promise<{ id: string }> }) {
                 month: "short",
                 day: "numeric",
               }),
+            help?.hints ? s.hints.replace("{count}", String(help.hints)) : "",
+            help?.takeBacks ? s.takeBacks.replace("{count}", String(help.takeBacks)) : "",
           ]
             .filter(Boolean)
             .join(" · ")}

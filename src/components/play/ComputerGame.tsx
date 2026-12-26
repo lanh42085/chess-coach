@@ -23,8 +23,9 @@ import {
 } from "@/lib/chess/game";
 import { gameFromPgn, pgnFromMoves } from "@/lib/chess/pgn";
 import type { GameResult } from "@/lib/importers/types";
-import { computerMove } from "@/lib/play/computer";
+import { computerMove, hintMove } from "@/lib/play/computer";
 import { DEFAULT_LEVEL, LEVELS, legalMoves, levelOf, type LevelId } from "@/lib/play/levels";
+import { clearOngoing, loadOngoing, saveOngoing } from "@/lib/play/ongoing";
 import { saveGame } from "@/lib/storage/games";
 import { pushGames } from "@/lib/storage/remote";
 import { strings } from "@/lib/strings";
@@ -43,10 +44,9 @@ export function ComputerGame() {
   // ---- Before the game ---------------------------------------------------
   const [colorChoice, setColorChoice] = useState<ColorChoice>("white");
   const [levelId, setLevelId] = useState<LevelId>(DEFAULT_LEVEL);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the saved choice after the page loads
-    setLevelId(levelOf(localStorage.getItem(LEVEL_KEY)).id);
-  }, []);
+  // False until the browser's storage has been read (it cannot be read
+  // while the page is prepared on the server).
+  const [loaded, setLoaded] = useState(false);
   const level = levelOf(levelId);
 
   // ---- The game ----------------------------------------------------------
@@ -56,6 +56,12 @@ export function ComputerGame() {
   // How many moves are shown; less than moves.length while looking back.
   const [ply, setPly] = useState(0);
   const [resigned, setResigned] = useState(false);
+  // Help used in this game; it is written into the stored game.
+  const [hints, setHints] = useState(0);
+  const [takeBacks, setTakeBacks] = useState(0);
+  // The hint for one position: first only the piece is shown, then the move.
+  const [hint, setHint] = useState<{ fen: string; move: string | null; shown: "piece" | "move" } | null>(null);
+  const [hintLoading, setHintLoading] = useState(false);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(null);
   const [syncToken, setSyncToken] = useState(0);
 
@@ -68,12 +74,47 @@ export function ComputerGame() {
   const over = resigned || status.kind !== "playing";
   const playersTurn = game !== null && !over && turn === player;
 
+  // After the page loads: pick up a game left unfinished, or the level used last time.
+  useEffect(() => {
+    const ongoing = loadOngoing();
+    /* eslint-disable react-hooks/set-state-in-effect -- reading saved state after the page loads */
+    if (ongoing) {
+      setLevelId(ongoing.level);
+      setMoves(ongoing.moves);
+      setPly(ongoing.moves.length);
+      setHints(ongoing.hints);
+      setTakeBacks(ongoing.takeBacks);
+      setGame({ player: ongoing.player, startedAt: new Date(ongoing.startedAt) });
+    } else {
+      setLevelId(levelOf(localStorage.getItem(LEVEL_KEY)).id);
+    }
+    setLoaded(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  // Keep the unfinished game in the browser; forget it once it is over.
+  useEffect(() => {
+    if (!loaded) return;
+    if (game && !over) {
+      saveOngoing({
+        player: game.player,
+        level: levelId,
+        startedAt: game.startedAt.toISOString(),
+        moves,
+        hints,
+        takeBacks,
+      });
+    } else clearOngoing();
+  }, [loaded, game, over, levelId, moves, hints, takeBacks]);
+
   const start = () => {
     const side = colorChoice === "random" ? (Math.random() < 0.5 ? "white" : "black") : colorChoice;
     localStorage.setItem(LEVEL_KEY, levelId);
     setMoves([]);
     setPly(0);
     setResigned(false);
+    setHints(0);
+    setTakeBacks(0);
+    setHint(null);
     setGame({ player: side, startedAt: new Date() });
   };
 
@@ -87,7 +128,8 @@ export function ComputerGame() {
       .then((uci) => {
         const move =
           uci && playMove(latestFen, uci.slice(0, 2), uci.slice(2, 4), uci[4] as PromotionPiece | undefined);
-        if (!move) return;
+        // A move taken back while the computer was thinking cancels its answer.
+        if (!move || controller.signal.aborted) return;
         setMoves((all) => [...all, move]);
         // Follow the game unless the player is looking at an earlier position.
         setPly((shown) => (shown === moves.length ? shown + 1 : shown));
@@ -105,6 +147,42 @@ export function ComputerGame() {
     setMoves([...moves, move]);
     setPly(moves.length + 1);
   };
+
+  // ---- Help ---------------------------------------------------------------
+  // Taking back returns to the player's previous turn: their last move, and
+  // the computer's answer if it has already been played.
+  const undoCount = playersTurn ? 2 : 1;
+  const canTakeBack = game !== null && !over && moves.length >= undoCount;
+  const takeBack = () => {
+    if (!canTakeBack) return;
+    const kept = moves.slice(0, moves.length - undoCount);
+    setMoves(kept);
+    setPly(kept.length);
+    setTakeBacks((count) => count + 1);
+  };
+
+  // A hint only counts for the position it was asked in.
+  const activeHint = hint?.fen === latestFen ? hint : null;
+  const canHint = playersTurn && atEnd && !hintLoading && activeHint?.shown !== "move";
+  const askHint = () => {
+    if (!canHint) return;
+    if (activeHint) {
+      setHint({ ...activeHint, shown: "move" });
+      return;
+    }
+    const asked = latestFen;
+    setHintLoading(true);
+    setHints((count) => count + 1);
+    void hintMove(asked).then((move) => {
+      setHintLoading(false);
+      setHint({ fen: asked, move, shown: "piece" });
+    });
+  };
+  const hintShapes = useMemo(() => {
+    if (!activeHint?.move || !atEnd) return [];
+    const from = activeHint.move.slice(0, 2);
+    return [activeHint.shown === "move" ? { from, to: activeHint.move.slice(2, 4) } : { from }];
+  }, [activeHint, atEnd]);
 
   // ---- When it is over ---------------------------------------------------
   const result: GameResult = resigned
@@ -127,10 +205,11 @@ export function ComputerGame() {
       white: game.player === "white" ? s.you : computer,
       black: game.player === "black" ? s.you : computer,
       termination: resigned ? s.terminations[game.player] : undefined,
+      help: { hints, takeBacks },
     });
     const parsed = gameFromPgn(pgn);
     return parsed.ok ? { ...parsed.game, userColor: game.player } : null;
-  }, [game, over, moves, result, resigned, levelId]);
+  }, [game, over, moves, result, resigned, levelId, hints, takeBacks]);
 
   const router = useRouter();
   const { data: session } = authClient.useSession();
@@ -143,6 +222,7 @@ export function ComputerGame() {
   }, [stored, signedIn]);
 
   // ---- The screen --------------------------------------------------------
+  if (!loaded) return null; // do not flash the set-up screen before a saved game appears
   if (!game) {
     return (
       <div className="flex w-full max-w-md flex-col gap-5">
@@ -218,6 +298,7 @@ export function ComputerGame() {
             else commitMove(from, to);
           }}
           syncToken={syncToken}
+          arrows={hintShapes}
         />
         {pendingPromotion && (
           <PromotionDialog
@@ -241,6 +322,7 @@ export function ComputerGame() {
             {s.computer}: {s.levels[levelId].name}
           </p>
           <p className="font-medium">{over ? outcome : playersTurn ? s.yourMove : s.thinking}</p>
+          {activeHint && activeHint.move === null && <p className="mt-1 text-sm text-muted">{s.hintNone}</p>}
           {!atEnd && (
             <p className="mt-1 text-sm text-muted">
               {s.viewing}{" "}
@@ -275,6 +357,25 @@ export function ComputerGame() {
             {s.newGame}
           </button>
         ) : (
+          <>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={!canHint}
+              onClick={askHint}
+              className="rounded-md border border-line bg-surface px-3 py-2 font-medium transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line"
+            >
+              {hintLoading ? s.hintThinking : activeHint?.move ? s.hintMove : s.hint}
+            </button>
+            <button
+              type="button"
+              disabled={!canTakeBack}
+              onClick={takeBack}
+              className="rounded-md border border-line bg-surface px-3 py-2 font-medium transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line"
+            >
+              {s.takeBack}
+            </button>
+          </div>
           <button
             type="button"
             // Resigning before any move is just leaving: nothing to save.
@@ -283,6 +384,7 @@ export function ComputerGame() {
           >
             {s.resign}
           </button>
+          </>
         )}
       </aside>
     </div>

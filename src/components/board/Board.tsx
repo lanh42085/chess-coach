@@ -31,8 +31,8 @@ interface BoardProps {
    * user cancels a promotion and the pawn must return to where it was.
    */
   syncToken: number;
-  /** Arrows drawn on the board, e.g. the engine's best move. */
-  arrows?: readonly { from: string; to: string; brush?: string }[];
+  /** Arrows drawn on the board, e.g. the engine's best move. Without `to`: a circle. */
+  arrows?: readonly { from: string; to?: string; brush?: string }[];
   /** A small round mark on one square, e.g. "??" on the piece that just moved. */
   badge?: { square: string; text: string; color: string } | null;
 }
@@ -89,7 +89,7 @@ export function Board({
   useEffect(() => {
     const shapes: DrawShape[] = (arrows ?? []).map((arrow) => ({
       orig: arrow.from as Key,
-      dest: arrow.to as Key,
+      dest: arrow.to as Key | undefined,
       brush: arrow.brush ?? "green",
     }));
     if (badge) {

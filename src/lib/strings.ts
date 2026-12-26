@@ -58,6 +58,11 @@ export const strings = {
       viewing: "Looking at an earlier position.",
       backToGame: "Back to the game",
       resign: "Resign",
+      takeBack: "Take back",
+      hint: "Hint",
+      hintMove: "Show the move",
+      hintThinking: "Looking…",
+      hintNone: "No hint for this position.",
       newGame: "New game",
       review: "Review this game",
       you: "You",
@@ -680,6 +685,9 @@ export const strings = {
     title: "Game",
     notFound: "This game was not found in this browser or in your account.",
     unreadable: "This game could not be read.",
+    // Help the player used in a game against the computer.
+    hints: "Hints: {count}",
+    takeBacks: "Take-backs: {count}",
     backToImport: "Import another game",
     original: {
       chesscom: "View on Chess.com",

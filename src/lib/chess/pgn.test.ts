@@ -214,3 +214,16 @@ describe("a game against the computer", () => {
     expect(parsed.ok && gameEnd(parsed)).toEqual({ reason: "resignation", result: "1-0" });
   });
 });
+
+describe("help used against the computer", () => {
+  it("is written to the PGN and read back", async () => {
+    const { helpUsed, parsePgn, pgnFromMoves } = await import("./pgn");
+    const move = new Chess().move("e4");
+    const moves = [{ san: move.san, from: move.from, to: move.to, fen: move.after }];
+    const withHelp = parsePgn(pgnFromMoves(moves, { help: { hints: 2, takeBacks: 0 } }));
+    expect(withHelp.ok && helpUsed(withHelp.headers)).toEqual({ hints: 2, takeBacks: 0 });
+    const without = parsePgn(pgnFromMoves(moves, { help: { hints: 0, takeBacks: 0 } }));
+    expect(without.ok && helpUsed(without.headers)).toBeNull();
+    expect(helpUsed({ Hints: "lots", TakeBacks: "-1" })).toBeNull();
+  });
+});
