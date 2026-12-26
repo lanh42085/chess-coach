@@ -1,13 +1,31 @@
-// Let neighbouring levels play each other, to check that each level really
-// is stronger than the one below it. Run from the project folder:
-//   node scripts/levels/match.mjs [--games=10]
-// Uses the same engine file and the same move picker as the app.
+// Let levels play each other, to check their order and to estimate the Elo
+// of our own (sub-1320) levels from games against the engine's 1320 level.
+// Run from the project folder:
+//   node scripts/levels/match.mjs                      neighbours, 10 games each
+//   node scripts/levels/match.mjs --pairs=1000:1300 --games=30
+//   node scripts/levels/match.mjs --pairs=1000:1300 --set=1000:5,3,0.04,70
+// --set tries other numbers (depth,lines,random,margin) for one of our own
+// levels without editing the file. Uses the app's engine file and move picker.
 import { spawn } from "node:child_process";
 import { Chess } from "chess.js";
 import { LEVELS, pickMove } from "../../src/lib/play/levels.ts";
 
-const games = Number(process.argv.find((arg) => arg.startsWith("--games="))?.slice(8)) || 10;
+const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const games = Number(option("games")) || 10;
 const MAX_PLIES = 240;
+// --movetime=100 makes the engine's levels think for less, to measure faster.
+const movetime = Number(option("movetime")) || null;
+
+const levels = new Map(LEVELS.map((level) => [level.id, { ...level }]));
+for (const change of (option("set") ?? "").split(";").filter(Boolean)) {
+  const [id, numbers] = change.split(":");
+  const [depth, lines, random, margin] = numbers.split(",").map(Number);
+  Object.assign(levels.get(id), { depth, lines, random, margin });
+}
+if (movetime) for (const level of levels.values()) if (level.movetime) level.movetime = movetime;
+const pairs = option("pairs")
+  ? option("pairs").split(",").map((pair) => pair.split(":"))
+  : LEVELS.slice(1).map((level, index) => [LEVELS[index].id, level.id]);
 
 /** A minimal driver for the engine's text protocol. */
 class Engine {
@@ -22,7 +40,7 @@ class Engine {
       for (const line of lines) this.waiting?.(line);
     });
     this.multipv = 1;
-    this.skill = 20;
+    this.elo = null;
   }
   send(text) {
     this.child.stdin.write(`${text}\n`);
@@ -44,7 +62,11 @@ class Engine {
   }
   search(fen, level) {
     if (level.lines !== this.multipv) this.send(`setoption name MultiPV value ${(this.multipv = level.lines)}`);
-    if (level.skill !== this.skill) this.send(`setoption name Skill Level value ${(this.skill = level.skill)}`);
+    if (level.engineElo !== this.elo) {
+      this.elo = level.engineElo;
+      this.send(`setoption name UCI_LimitStrength value ${this.elo !== null}`);
+      if (this.elo !== null) this.send(`setoption name UCI_Elo value ${this.elo}`);
+    }
     const white = fen.split(" ")[1] === "w";
     return new Promise((resolve) => {
       let depth = 0;
@@ -70,7 +92,7 @@ class Engine {
         }
       };
       this.send(`position fen ${fen}`);
-      this.send(`go depth ${level.depth}`);
+      this.send(level.movetime ? `go movetime ${level.movetime}` : `go depth ${level.depth}`);
     });
   }
   quit() {
@@ -94,18 +116,21 @@ async function play(white, black) {
   return chess.turn() === "b" ? 1 : 0;
 }
 
-console.log(`${games} games per pair, colours alternating. Score is for the higher level.`);
-for (let index = 1; index < LEVELS.length; index += 1) {
-  const lower = LEVELS[index - 1];
-  const higher = LEVELS[index];
+console.log(`${games} games per pair, colours alternating. Score is for the second level of each pair.`);
+for (const [lowerId, higherId] of pairs) {
+  const lower = levels.get(lowerId);
+  const higher = levels.get(higherId);
   let score = 0;
   let draws = 0;
   for (let game = 0; game < games; game += 1) {
-    const higherIsWhite = game % 2 === 0;
-    const result = higherIsWhite ? await play(higher, lower) : 1 - (await play(lower, higher));
+    const result = game % 2 === 0 ? await play(higher, lower) : 1 - (await play(lower, higher));
     score += result;
     if (result === 0.5) draws += 1;
   }
-  console.log(`${higher.id} vs ${lower.id}: ${score}/${games} (${draws} draws)`);
+  // The Elo gap a score stands for; a clean sweep only gives a lower bound.
+  const share = Math.min(Math.max(score / games, 0.5 / games), 1 - 0.5 / games);
+  const gap = Math.round(-400 * Math.log10(1 / share - 1));
+  const bound = score === games ? "at least " : score === 0 ? "at most " : "";
+  console.log(`${higherId} vs ${lowerId}: ${score}/${games} (${draws} draws) -> gap ${bound}${gap} Elo`);
 }
 engine.quit();

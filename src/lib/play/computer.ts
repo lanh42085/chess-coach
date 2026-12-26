@@ -13,7 +13,7 @@ const HINT_DEPTH = 12;
 /** The engine's best move for the player, at full strength whatever the level. */
 export async function hintMove(fen: string): Promise<string | null> {
   try {
-    const { best, lines } = await getEngine().chooseMove(fen, { depth: HINT_DEPTH, lines: 1, skill: 20 });
+    const { best, lines } = await getEngine().chooseMove(fen, { depth: HINT_DEPTH, lines: 1 });
     return best ?? lines[0]?.pv[0] ?? null;
   } catch {
     return null;
@@ -27,9 +27,10 @@ export async function computerMove(fen: string, level: Level, signal: AbortSigna
   let lines: Awaited<ReturnType<ReturnType<typeof getEngine>["chooseMove"]>>["lines"] = [];
   try {
     ({ best, lines } = await getEngine().chooseMove(fen, {
-      depth: level.depth,
+      depth: level.depth ?? undefined,
+      movetime: level.movetime ?? undefined,
       lines: level.lines,
-      skill: level.skill,
+      elo: level.engineElo ?? undefined,
       signal,
     }));
   } catch (error) {

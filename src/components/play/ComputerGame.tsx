@@ -245,8 +245,8 @@ export function ComputerGame() {
         </fieldset>
         <fieldset>
           <legend className="font-semibold">{s.level}</legend>
-          <div className="mt-2 flex flex-col gap-2">
-            {LEVELS.map((item, index) => (
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {LEVELS.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -254,13 +254,12 @@ export function ComputerGame() {
                 onClick={() => setLevelId(item.id)}
                 className={`${choiceClass(levelId === item.id)} text-left`}
               >
-                <span className="font-medium">
-                  {index + 1}. {s.levels[item.id].name}
-                </span>
+                <span className="font-medium">{s.levels[item.id].name}</span>
                 <span className="block text-sm text-muted">{s.levels[item.id].note}</span>
               </button>
             ))}
           </div>
+          <p className="mt-2 text-sm text-muted">{s.levelNote}</p>
         </fieldset>
         <button
           type="button"

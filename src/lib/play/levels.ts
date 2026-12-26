@@ -1,20 +1,30 @@
-// How strong the computer plays. Stockfish can weaken itself ("Skill Level"),
-// but its weakest setting is still about 1320 Elo: far too strong for someone
-// who has just learned the moves. So the three lowest levels are our own:
-// the engine looks only a little way ahead, and we then pick one of its
-// candidate moves, or now and then any legal move at all, the way a beginner
-// overlooks things. The three highest levels use Stockfish's own setting.
-// No imports from the app, so scripts/levels can load this file directly.
+// How strong the computer plays, as a list of levels named by Elo.
+//
+// From 1320 up we use Stockfish's own strength limit (UCI_Elo). Its numbers
+// were calibrated by the Stockfish team at 120 seconds + 1 second a move
+// against the CCRL engine rating list, give or take 100; here the engine
+// thinks for less than a second, so it plays a little below the label.
+//
+// Stockfish cannot go below 1320, far too strong for someone who has just
+// learned the moves. The lower levels are our own: the engine looks only a
+// little way ahead, and we then pick one of its candidate moves, or now and
+// then any legal move at all, the way a beginner overlooks things. Their
+// Elo is an estimate from games against the 1320 level
+// (scripts/levels/match.mjs).
+//
+// No imports from the app, so that script can load this file directly.
 import { Chess } from "chess.js";
 
-export type LevelId = "beginner" | "novice" | "casual" | "club" | "strong" | "max";
+export type LevelId = "400" | "700" | "1000" | "1300" | "1500" | "1800" | "2100" | "2400" | "max";
 
 export interface Level {
   id: LevelId;
-  /** How many half-moves ahead the engine looks. */
-  depth: number;
-  /** Stockfish's "Skill Level", 0 (weakest) to 20 (full strength). */
-  skill: number;
+  /** Stockfish's UCI_Elo; null when the engine itself is not limited. */
+  engineElo: number | null;
+  /** How many half-moves ahead the engine looks... */
+  depth: number | null;
+  /** ...or how many milliseconds it thinks. */
+  movetime: number | null;
   /** How many candidate moves to ask the engine for. */
   lines: number;
   /** Chance of playing any legal move instead of a candidate. */
@@ -23,19 +33,62 @@ export interface Level {
   margin: number;
 }
 
+/** How long the engine thinks on the levels it limits itself. */
+const THINK_MS = 700;
+const engineLevel = (id: LevelId, engineElo: number): Level => ({
+  id,
+  engineElo,
+  depth: null,
+  movetime: THINK_MS,
+  lines: 1,
+  random: 0,
+  margin: 0,
+});
+const ownLevel = (id: LevelId, depth: number, lines: number, random: number, margin: number): Level => ({
+  id,
+  engineElo: null,
+  depth,
+  movetime: null,
+  lines,
+  random,
+  margin,
+});
+
 /** Weakest first. */
 export const LEVELS: readonly Level[] = [
-  { id: "beginner", depth: 1, skill: 20, lines: 5, random: 0.3, margin: 300 },
-  { id: "novice", depth: 3, skill: 20, lines: 4, random: 0.12, margin: 150 },
-  { id: "casual", depth: 5, skill: 20, lines: 3, random: 0.04, margin: 70 },
-  { id: "club", depth: 10, skill: 9, lines: 1, random: 0, margin: 0 },
-  { id: "strong", depth: 12, skill: 14, lines: 1, random: 0, margin: 0 },
-  { id: "max", depth: 18, skill: 20, lines: 1, random: 0, margin: 0 },
+  // Measured 26/12/2026, 24 to 30 games a pair: the 1320 level scored 21/24
+  // against "1000" (about 340 Elo apart), "1000" 26/30 against "700" (about
+  // 325) and "700" 25/30 against "400" (about 280).
+  ownLevel("400", 1, 5, 0.36, 300),
+  ownLevel("700", 2, 4, 0.3, 250),
+  ownLevel("1000", 3, 4, 0.19, 200),
+  // The lowest the engine goes: 1320.
+  engineLevel("1300", 1320),
+  engineLevel("1500", 1500),
+  engineLevel("1800", 1800),
+  engineLevel("2100", 2100),
+  engineLevel("2400", 2400),
+  { id: "max", engineElo: null, depth: 18, movetime: null, lines: 1, random: 0, margin: 0 },
 ];
-export const DEFAULT_LEVEL: LevelId = "casual";
+export const DEFAULT_LEVEL: LevelId = "1000";
+
+/** Level names used before the levels were named by Elo. */
+const OLD_NAMES: Record<string, LevelId> = {
+  beginner: "400",
+  novice: "700",
+  casual: "1000",
+  club: "1500",
+  strong: "2100",
+};
+
+/** True for a level name we know, current or old. */
+export function isLevelName(id: unknown): id is string {
+  return typeof id === "string" && (id in OLD_NAMES || LEVELS.some((level) => level.id === id));
+}
 
 export function levelOf(id: string | null | undefined): Level {
-  return LEVELS.find((level) => level.id === id) ?? LEVELS.find((level) => level.id === DEFAULT_LEVEL)!;
+  const wanted = (id && OLD_NAMES[id]) || id || DEFAULT_LEVEL;
+  return LEVELS.find((level) => level.id === wanted) ?? LEVELS.find((level) => level.id === DEFAULT_LEVEL)!;
 }
 
 /** A candidate move with the engine's score, seen from White's side. */
@@ -68,7 +121,7 @@ function worth(candidate: Candidate, whiteToMove: boolean): number {
 
 /**
  * The move the computer plays at `level`.
- * - `best` is the engine's own choice (already weakened on the upper levels).
+ * - `best` is the engine's own choice (already weakened on the engine's levels).
  * - `candidates` are the engine's lines, best first.
  * - `random` returns a number from 0 up to 1; passed in so tests can fix it.
  * Returns null only when there is no legal move.
@@ -86,14 +139,14 @@ export function pickMove(
   const usable = candidates.filter((line) => line.pv[0] && legal.includes(line.pv[0]));
   const fallback = best && legal.includes(best) ? best : (usable[0]?.pv[0] ?? any());
 
-  // The upper levels trust the engine's (weakened) choice as it is.
+  // The engine's own levels: trust its (weakened) choice as it is.
   if (level.random === 0 && level.margin === 0) return fallback;
   if (usable.length === 0) return fallback;
 
   const whiteToMove = fen.split(" ")[1] !== "b";
   const top = worth(usable[0], whiteToMove);
   // Even a beginner sees a checkmate in one when it is the best move.
-  if (top === MATE - 1 && level.id !== "beginner") return usable[0].pv[0];
+  if (top === MATE - 1 && level !== LEVELS[0]) return usable[0].pv[0];
   if (random() < level.random) return any();
   const close = usable.filter((line) => top - worth(line, whiteToMove) <= level.margin);
   return close[Math.floor(random() * close.length)].pv[0];

@@ -1,7 +1,7 @@
 // The game against the computer that is still being played, kept in the
 // browser so a reload (or leaving the page by accident) does not lose it.
 import { START_FEN, playMove, type Color, type PlayedMove, type PromotionPiece } from "@/lib/chess/game";
-import { LEVELS, type LevelId } from "./levels";
+import { isLevelName, levelOf, type LevelId } from "./levels";
 
 export interface OngoingGame {
   player: Color;
@@ -35,7 +35,7 @@ export function parseOngoing(raw: string | null): OngoingGame | null {
   if (typeof value !== "object" || value === null) return null;
   const data = value as Record<string, unknown>;
   if (data.player !== "white" && data.player !== "black") return null;
-  if (!LEVELS.some((level) => level.id === data.level)) return null;
+  if (!isLevelName(data.level)) return null;
   if (typeof data.startedAt !== "string" || Number.isNaN(Date.parse(data.startedAt))) return null;
   if (!Array.isArray(data.moves) || data.moves.length > MAX_MOVES) return null;
 
@@ -55,7 +55,8 @@ export function parseOngoing(raw: string | null): OngoingGame | null {
   }
   return {
     player: data.player,
-    level: data.level as LevelId,
+    // A game saved under an old level name carries on at the matching new level.
+    level: levelOf(data.level).id,
     startedAt: new Date(data.startedAt).toISOString(),
     moves,
     hints: count(data.hints),

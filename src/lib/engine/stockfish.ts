@@ -20,14 +20,18 @@ export interface AnalyzeOptions {
 }
 
 export interface ChooseOptions {
-  depth: number;
+  /** Stop after looking this many half-moves ahead... */
+  depth?: number;
+  /** ...or after thinking this many milliseconds. One of the two is needed. */
+  movetime?: number;
   lines: number;
-  /** Stockfish's "Skill Level": 20 is full strength, 0 the weakest. */
-  skill: number;
+  /**
+   * Play at about this Elo (Stockfish's UCI_Elo, 1320 to 3190). Leave out
+   * for full strength.
+   */
+  elo?: number;
   signal?: AbortSignal;
 }
-
-const FULL_SKILL = 20;
 
 class Engine {
   private worker: Worker;
@@ -36,7 +40,8 @@ class Engine {
   // Requests wait in line: the engine can only think about one position.
   private queue: Promise<unknown> = Promise.resolve();
   private currentLines = 1;
-  private currentSkill = FULL_SKILL;
+  // The Elo the engine is limited to right now; null = full strength.
+  private currentElo: number | null = null;
 
   constructor() {
     this.worker = new Worker(ENGINE_URL);
@@ -65,7 +70,7 @@ class Engine {
 
   /** What the engine thinks of a position, at full strength. */
   analyze(fen: string, options: AnalyzeOptions): Promise<PositionEval> {
-    return this.search(fen, { ...options, skill: FULL_SKILL }).then(({ depth, lines }) => ({
+    return this.search(fen, options).then(({ depth, lines }) => ({
       depth,
       lines,
     }));
@@ -73,7 +78,7 @@ class Engine {
 
   /**
    * A move to play against a person. `best` is the move the engine settles
-   * on: below full skill it deliberately is not always its strongest line.
+   * on: with an Elo limit it deliberately is not always its strongest line.
    */
   chooseMove(fen: string, options: ChooseOptions): Promise<{ best: string | null; lines: EngineLine[] }> {
     return this.search(fen, options).then(({ best, lines }) => ({ best, lines }));
@@ -81,7 +86,7 @@ class Engine {
 
   private search(
     fen: string,
-    options: AnalyzeOptions & { skill: number },
+    options: Omit<AnalyzeOptions, "depth"> & Pick<ChooseOptions, "depth" | "movetime" | "elo">,
   ): Promise<PositionEval & { best: string | null }> {
     const run = async (): Promise<PositionEval & { best: string | null }> => {
       await this.ready;
@@ -91,9 +96,11 @@ class Engine {
         this.currentLines = options.lines;
       }
       // Set on every change, so a review after a game is back at full strength.
-      if (options.skill !== this.currentSkill) {
-        this.send(`setoption name Skill Level value ${options.skill}`);
-        this.currentSkill = options.skill;
+      const elo = options.elo ?? null;
+      if (elo !== this.currentElo) {
+        this.send(`setoption name UCI_LimitStrength value ${elo !== null}`);
+        if (elo !== null) this.send(`setoption name UCI_Elo value ${elo}`);
+        this.currentElo = elo;
       }
 
       const turn = turnOf(fen);
@@ -144,7 +151,7 @@ class Engine {
           }
         };
         this.send(`position fen ${fen}`);
-        this.send(`go depth ${options.depth}`);
+        this.send(options.movetime ? `go movetime ${options.movetime}` : `go depth ${options.depth ?? 1}`);
       });
     };
 
